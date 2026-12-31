@@ -9,6 +9,7 @@ publish = false
 default = []
 # One of these builds another scene instead of the spark: see src/main.rs.
 bonsai = []
+circuit = []
 fishing = []
 lighthouse = []
 limbus = []

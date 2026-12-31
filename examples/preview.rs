@@ -40,12 +40,13 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("spark") => draw!(art, seconds, seed),
         Some("bonsai") => draw!(bonsai, seconds, seed),
+        Some("circuit") => draw!(circuit, seconds, seed),
         Some("fishing") => draw!(fishing, seconds, seed),
         Some("lighthouse") => draw!(lighthouse, seconds, seed),
         Some("limbus") => draw!(limbus, seconds, seed),
         Some("planet") => draw!(planet, seconds, seed),
         _ => {
-            eprintln!("which scene? spark, bonsai, fishing, lighthouse, limbus or planet");
+            eprintln!("which scene? spark, bonsai, circuit, fishing, lighthouse, limbus or planet");
             std::process::exit(2);
         }
     }
