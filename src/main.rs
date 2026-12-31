@@ -4,7 +4,7 @@
 
 mod pace;
 
-#[cfg(not(any(feature = "bonsai", feature = "fishing", feature = "lighthouse", feature = "planet")))]
+#[cfg(not(any(feature = "bonsai", feature = "fishing", feature = "lighthouse", feature = "limbus", feature = "planet")))]
 use claude_ascii::art::{Art, COLORS};
 #[cfg(feature = "bonsai")]
 use claude_ascii::bonsai::{Art, COLORS};
@@ -12,6 +12,8 @@ use claude_ascii::bonsai::{Art, COLORS};
 use claude_ascii::fishing::{Art, COLORS};
 #[cfg(feature = "lighthouse")]
 use claude_ascii::lighthouse::{Art, COLORS};
+#[cfg(feature = "limbus")]
+use claude_ascii::limbus::{Art, COLORS};
 #[cfg(feature = "planet")]
 use claude_ascii::planet::{Art, COLORS};
 use std::cell::{Cell, RefCell};
@@ -128,6 +130,16 @@ impl App {
     fn step(&mut self) {
         let dt = self.last.elapsed().as_secs_f32().min(0.25); // no jump after a pause
         self.last = Instant::now();
+        #[cfg(feature = "limbus")]
+        {
+            // SAFETY: a plain struct for which zeroes are valid, filled by Windows.
+            let time = unsafe {
+                let mut time = std::mem::zeroed();
+                windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time);
+                time
+            };
+            self.art.now = f64::from(time.wHour) * 3600. + f64::from(time.wMinute) * 60. + f64::from(time.wSecond);
+        }
         self.art.step(dt);
     }
 
