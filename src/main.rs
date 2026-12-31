@@ -4,12 +4,14 @@
 
 mod pace;
 
-#[cfg(not(any(feature = "bonsai", feature = "fishing", feature = "planet")))]
+#[cfg(not(any(feature = "bonsai", feature = "fishing", feature = "lighthouse", feature = "planet")))]
 use claude_ascii::art::{Art, COLORS};
 #[cfg(feature = "bonsai")]
 use claude_ascii::bonsai::{Art, COLORS};
 #[cfg(feature = "fishing")]
 use claude_ascii::fishing::{Art, COLORS};
+#[cfg(feature = "lighthouse")]
+use claude_ascii::lighthouse::{Art, COLORS};
 #[cfg(feature = "planet")]
 use claude_ascii::planet::{Art, COLORS};
 use std::cell::{Cell, RefCell};
