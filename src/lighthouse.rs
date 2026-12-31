@@ -20,25 +20,26 @@ const LINES: [&str; 9] = [
     "All clear.", "Keeping the light on.", "Is anyone still up?", "Fog again. Wordy fog.", "I like this job.",
     "Bulb's fine. I checked.", "No ships. Many thoughts.", "Your turn will come round.", "Quiet shift.",
 ];
-/// 0xRRGGBB: night, the fog from dark to lit, cream, clay in three, two for the rock, and the sea.
-pub const COLORS: [u32; 13] = [
-    0x121215, 0x1d1c1f, 0x322f2e, 0x574d43, 0x8d7a62, 0xccb492, 0xf3e9dc, 0x8a4c39, 0xd97757, 0xeda082, 0x37343a,
-    0x6a6266, 0x2c3a42,
+/// 0xRRGGBB: night, light from none to full, clay in three, the land in two, the sea in two.
+pub const COLORS: [u32; 14] = [
+    0x111114, 0x1e1d20, 0x34302e, 0x5a4e42, 0x90795c, 0xcfb48c, 0xf3e9dc, 0x7f4433, 0xd97757, 0xeda082, 0x2b2a2c,
+    0x4d4844, 0x26343b, 0x42565e,
 ];
 const CREAM: u16 = 6;
 const DARK_CLAY: u16 = 7;
 const CLAY: u16 = 8;
 const BLUSH: u16 = 9;
-const ROCK: u16 = 10;
-const RIM: u16 = 11;
+const LAND: u16 = 10;
 const SEA: u16 = 12;
-/// Where the lamp, the horizon and the top of the rock are, from 0 to 1.
-const LAMP: (f32, f32) = (0.69, 0.25);
-const HORIZON: f32 = 0.85;
-/// How far away the lamp is, where 1 is the height of the display.
+/// Where the lamp, the foot of its tower and the horizon are, from 0 to 1.
+const LAMP: (f32, f32) = (0.7, 0.215);
+const FOOT: f32 = 0.7;
+const HORIZON: f32 = 0.6;
+/// How far away the tower is, and how high our eyes are, where 1 is the height of the display.
 const AWAY: f32 = 1.6;
+const EYES: f32 = 0.16;
 /// Seconds for the lamp to go round, and moves a second.
-const TURN: f64 = 15.;
+const TURN: f64 = 16.;
 const TICKS: f64 = 8.;
 
 pub struct Art {
@@ -66,7 +67,7 @@ impl Art {
     pub fn new(width: i32, height: i32, _bar: i32, seed: u64) -> Self {
         let (cw, ch, cols, rows) = art::grid(width, height);
         let mut rng = Rng(seed | 1);
-        let post = cols as f32 * LAMP.0 - 40.;
+        let post = cols as f32 * 0.36;
         Self {
             cw,
             ch,
@@ -108,10 +109,11 @@ impl Art {
             self.words();
         }
         self.air();
-        self.sea();
-        self.rock();
+        self.islands();
+        self.surface();
         self.tower();
         self.clawd();
+        self.grass();
     }
 
     /// The angle something turning at `speed` has reached. Kept small, so it stays exact for weeks.
@@ -151,15 +153,26 @@ impl Art {
         }
     }
 
-    /// The night, and the beam in it. We stand at the shore, and the beam turns level with the lamp
-    /// high above us: for each cell, how close does the line of sight come to the beam?
-    fn air(&mut self) {
+    /// Which way the beam points: across, and away from us.
+    fn beam(&self) -> (f32, f32) {
         let angle = self.phase(std::f64::consts::TAU / TURN);
-        let beam = (angle.cos(), -angle.sin()); // across, and away from us
-        let (w, h) = ((self.cols as i32 * self.cw) as f32, (self.rows as i32 * self.ch) as f32);
+        (angle.cos(), -angle.sin())
+    }
+
+    fn size(&self) -> (f32, f32) {
+        ((self.cols as i32 * self.cw) as f32, (self.rows as i32 * self.ch) as f32)
+    }
+
+    /// The night, and the beam in it, level with the lamp high above us. For each cell: how close
+    /// does the line of sight come to the beam, and how thick is the fog there?
+    fn air(&mut self) {
+        let beam = self.beam();
+        let (w, h) = self.size();
         let lamp = ((LAMP.0 - 0.5) * w / h * AWAY, (LAMP.1 - HORIZON) * AWAY, AWAY);
         let along = beam.0 * lamp.0 + beam.1 * lamp.2;
-        for (i, out) in self.cells.iter_mut().enumerate() {
+        let (a, b2) = (self.phase(0.25), self.phase(0.4));
+        let end = (self.rows as f32 * HORIZON) as usize * self.cols;
+        for (i, out) in self.cells[..end].iter_mut().enumerate() {
             let x = (((i % self.cols) as f32 + 0.5) * self.cw as f32 - w * 0.5) / h;
             let y = ((i / self.cols) as f32 + 0.5) * self.ch as f32 / h - HORIZON;
             let c = x * x + y * y + 1.;
@@ -168,130 +181,259 @@ impl Art {
             let slant = (c - b * b).max(1e-4);
             let s = ((b * e - c * along) / slant).clamp(0., 7.);
             let t = (e + s * b) / c;
-            let light = if t > 0. {
+            let mut light = 0.;
+            if t > 0. {
                 let (dx, dy, dz) = (lamp.0 + s * beam.0 - t * x, lamp.1 - t * y, lamp.2 + s * beam.1 - t);
-                let wide = 0.03 + 0.085 * s;
+                let wide = 0.012 + 0.1 * s;
+                let near = (dx * dx + dy * dy + dz * dz) / (wide * wide);
+                // Banks of fog that drift through the light.
+                let (fx, fy, fz) = (t * x, t * y, t);
+                let bank = (fx * 5.1 + a + 1.7 * (fy * 7.3 - b2).sin()).sin() + (fz * 4.3 - fx * 2.7 + b2).sin()
+                    + 0.8 * (fy * 13. + fx * 8. - a).sin();
+                let thick = (0.62 + 0.24 * bank).clamp(0.12, 1.3);
                 // Looking along the beam goes through more of it.
-                let deep = (c / slant).sqrt().min(1.8);
-                (-(dx * dx + dy * dy + dz * dz) / (wide * wide)).exp() * (-0.28 * s).exp() * deep
-            } else {
-                0.
-            };
+                light = (-near * near * 0.8 - near * 0.4).exp() * (1.5 * (-0.33 * s).exp()) * (c / slant).sqrt().min(1.7) * thick;
+            }
             let (gx, gy) = (x - (LAMP.0 - 0.5) * w / h, y - (LAMP.1 - HORIZON));
-            let glow = 0.42 * (-(gx * gx + gy * gy) / 0.045).exp();
-            let light = (light + glow) * (0.82 + 0.36 * self.grain[i]);
+            light += 0.34 * (-(gx * gx + gy * gy) / 0.022).exp();
+            light *= 0.85 + 0.3 * self.grain[i];
             *out = match light {
-                l if l > 0.8 => cell(self.fog[i], CREAM),
-                l if l > 0.52 => cell(self.fog[i], 5),
-                l if l > 0.3 => cell(self.fog[i], 4),
-                l if l > 0.15 => cell(self.fog[i], 3),
-                l if l > 0.06 => cell(self.fog[i], 2),
-                _ => cell(if self.grain[i] > 0.94 { b'.' } else { b' ' }, 1),
+                l if l > 0.78 => cell(self.fog[i], CREAM),
+                l if l > 0.48 => cell(self.fog[i], 5),
+                l if l > 0.27 => cell(self.fog[i], 4),
+                l if l > 0.14 => cell(self.fog[i], 3),
+                l if l > 0.065 => cell(self.fog[i], 2),
+                _ => cell(if self.grain[i] > 0.96 { b'.' } else { b' ' }, 1),
             };
         }
     }
 
-    fn sea(&mut self) {
-        let top = (self.rows as f32 * HORIZON) as usize;
-        let (a, b) = (self.phase(0.8), self.phase(0.5));
-        for row in top..self.rows {
-            let d = (row - top) as f32 / (self.rows - top) as f32;
-            for x in 0..self.cols {
-                let far = x as f32 * (0.25 - 0.14 * d);
-                let v = (far + a + row as f32 * 2.1).sin() + (far * 0.43 - b + row as f32).sin() + self.grain[row * self.cols + x] * 0.8;
-                self.cells[row * self.cols + x] =
-                    cell(if v > 1.5 { b'~' } else if v > 0.7 { b'-' } else { b' ' }, if v > 1.9 { RIM } else { SEA });
+    /// Hills across the water, the far ones paler. The light in front of them hides them.
+    fn islands(&mut self) {
+        let horizon = (self.rows as f32 * HORIZON) as i32;
+        for (high, from, to, color, seed) in [(7.5, 0.02, 0.33, 1, 1.), (4., 0.2, 0.52, 2, 4.), (5., 0.86, 1.1, 2, 9.)] {
+            for x in 0..self.cols as i32 {
+                let k = (x as f32 / self.cols as f32 - from) / (to - from);
+                if !(0. ..1.).contains(&k) {
+                    continue;
+                }
+                let ridge = (k * PI).sin().powf(0.7) * (0.72 + 0.2 * (k * 11. + seed).sin() + 0.12 * (k * 29. + seed).sin());
+                let top = horizon - (high * ridge * self.rows as f32 / 68.).round() as i32;
+                for row in top..horizon {
+                    let i = (row.max(0) as usize * self.cols + x as usize).min(self.cells.len() - 1);
+                    if self.cells[i] >> 7 < 4 {
+                        self.cells[i] = cell(if row == top { b'^' } else { b":;:."[(self.grain[i] * 4.) as usize] }, color);
+                    }
+                }
             }
         }
-        let (x, y) = (self.ship as i32, top as i32);
-        self.put(r"__|__", x + 2, y - 2, RIM);
-        self.put(r"\______/", x, y - 1, RIM);
-        self.put("o", x + 4, y - 3, if self.tick / 4 % 2 == 0 { BLUSH } else { DARK_CLAY });
-        // It says hello when the light finds it.
-        let angle = self.phase(std::f64::consts::TAU / TURN);
-        if angle > PI && angle < PI + 1.1 && self.ship > 4. {
-            self.put("toot!", x + 7, y - 4, CREAM);
-        }
     }
 
-    /// The row where the rock starts in a column.
-    fn ground(&self, x: i32) -> i32 {
-        let x = x as f32 / self.cols as f32;
-        let edge = ((0.51 - x) / 0.13).max(0.) + ((x - 0.86) / 0.4).max(0.);
-        (self.rows as f32 * (0.835 + 0.17 * edge.powf(1.4))) as i32
+    /// Where the land starts on a row, from 0 to 1: the coast winds from our feet to the tower.
+    fn coast(y: f32) -> f32 {
+        let k = ((y - 0.655) / 0.345).clamp(0., 1.);
+        0.57 - 0.6 * k * k + 0.075 * (k * 8.5).sin() * (1. - 0.4 * k)
     }
 
-    fn rock(&mut self) {
-        for x in 0..self.cols as i32 {
-            let top = self.ground(x);
-            let step = self.ground(x + 1) - top;
-            for row in top.max(0)..self.rows as i32 {
-                let i = row as usize * self.cols + x as usize;
+    /// The path to the door: its middle, and half its width.
+    fn path(y: f32) -> (f32, f32) {
+        let k = ((y - FOOT) / (1. - FOOT)).clamp(0., 1.);
+        (LAMP.0 - 0.2 * k + 0.07 * (k * 5.6).sin(), 0.006 + 0.05 * k * k)
+    }
+
+    /// The sea and the land, one flat plane that the beam sweeps over.
+    fn surface(&mut self) {
+        let beam = self.beam();
+        let (w, h) = self.size();
+        let lamp = ((LAMP.0 - 0.5) * w / h * AWAY, AWAY);
+        let (a, b, c) = (self.phase(0.9), self.phase(0.6), self.phase(1.4));
+        let top = (self.rows as f32 * HORIZON) as usize;
+        let ship = self.ship as i32;
+        // The lantern lights the ground around Clawd.
+        let (lx, ly) = (self.walker + 18., self.feet() as f32);
+        for row in top..self.rows {
+            let y = (row as f32 + 0.5) / self.rows as f32;
+            let away = EYES / (y - HORIZON).max(0.004);
+            let coast = Self::coast(y);
+            let (path, half) = Self::path(y);
+            let near = (y - HORIZON) / (1. - HORIZON);
+            for x in 0..self.cols {
+                let i = row * self.cols + x;
                 let grain = self.grain[i];
-                self.cells[i] = if row == top {
-                    cell(if step < 0 { b'/' } else if step > 0 { b'\\' } else if grain < 0.85 { b'_' } else { b'^' }, RIM)
+                let at = (x as f32 + 0.5) / self.cols as f32;
+                // From the foot of the tower to this spot: is it in the beam?
+                let (gx, gz) = ((at - 0.5) * w / h * away - lamp.0, away - lamp.1);
+                let far = (gx * gx + gz * gz).sqrt().max(0.05);
+                let along = (gx * beam.0 + gz * beam.1) / far;
+                let light = if along > 0. { (-(1. - along * along) * 15.).exp() * 1.35 / (1. + 0.42 * far) } else { 0. };
+                let (dx, dy) = ((x as f32 - lx) / 15., (row as f32 - ly) / 4.2);
+                let warm = (-(dx * dx + dy * dy)).exp();
+                let lit = (light.max(warm * 0.85) * 5.2 + grain * 0.9 - 0.45).max(0.) as u16;
+
+                if at < coast {
+                    let wave = 1. / (near + 0.09);
+                    let wx = (at - 0.5) * wave;
+                    let v = 0.55 * (wx * 15. + wave * 3. + a).sin() + 0.45 * (wx * 8. - wave * 6. + b).sin() + (grain - 0.5) * 0.7;
+                    let foam = (coast - at) * self.cols as f32 - 1.2 * (row as f32 * 1.3 + c).sin();
+                    self.cells[i] = if foam < 1.6 + 2.5 * near && grain < 0.85 {
+                        cell(if foam < 1.2 { b'~' } else { b'-' }, (4 + lit / 2).min(CREAM))
+                    } else if light > 0.16 && v > 0.55 - light {
+                        cell(if v > 0.5 { b'=' } else { b'~' }, (2 + (light * 5.) as u16).min(CREAM))
+                    } else if v > 0.55 {
+                        cell(b'~', SEA + 1)
+                    } else if v > 0.12 {
+                        cell(if v > 0.3 { b'~' } else { b'-' }, SEA)
+                    } else {
+                        cell(b' ', 0)
+                    };
+                    continue;
+                }
+                let on_path = (at - path).abs() < half && row > (FOOT * self.rows as f32) as usize;
+                // Grass is fine far away and coarse at our feet.
+                let char = if on_path {
+                    if near < 0.4 { b"::.:.::"[(grain * 7.) as usize] } else { b"_.o_:._"[(grain * 7.) as usize] }
+                } else if grain < 0.62 - 0.17 * ((gx * 11.).sin() + (gz * 17. + gx * 6.).sin()) - 0.3 * light {
+                    b' '
+                } else if near < 0.35 {
+                    b".,.:'"[(grain * 5.) as usize]
+                } else if near < 0.65 {
+                    b",;:'\"v"[(grain * 6.) as usize]
                 } else {
-                    let char = b":.%;  . "[(grain * 8.) as usize];
-                    cell(char, if row - top < 3 && grain > 0.2 { RIM } else { ROCK })
+                    b"v\"Vw;,"[(grain * 6.) as usize]
                 };
+                let color = match lit {
+                    0 => if on_path { 3 } else if grain > 0.8 { LAND + 1 } else { LAND },
+                    1 => if on_path { 4 } else { LAND + 1 },
+                    n => (n + on_path as u16 + 1).min(CREAM),
+                };
+                self.cells[i] = cell(char, color);
+            }
+        }
+        let deck = top as i32 + 2;
+        if ship as f32 + 8. < Self::coast(deck as f32 / self.rows as f32) * self.cols as f32 {
+            self.put(r"__|__", ship + 2, deck - 2, 3);
+            self.put(r"\______/", ship, deck - 1, 4);
+            self.put("o", ship + 4, deck - 3, if self.tick / 4 % 2 == 0 { BLUSH } else { DARK_CLAY });
+            // It says hello when the light finds it.
+            if beam.0 < -0.75 && ship > 4 {
+                self.put(" toot! ", ship + 6, deck - 4, CREAM);
             }
         }
     }
 
     fn tower(&mut self) {
         let (cx, cy) = self.lamp();
+        let beam = self.beam();
         let size = self.rows as f32 / 68.;
-        let radius = 10. * size * self.ch as f32;
-        let (top, foot) = (cy + (11. * size) as i32, self.ground(cx));
+        let (top, foot) = (cy + (10. * size) as i32, (self.rows as f32 * FOOT) as i32);
         let tall = (foot - top).max(1) as f32;
-        for row in top..=foot {
+        let eyes = self.rows as f32 * HORIZON;
+        for row in top..=foot + 1 {
             let k = (row - top) as f32 / tall;
-            let half = ((5.5 + 5. * k * k) * size) as i32;
-            let red = ((row - top) as f32 / (5. * size)) as i32 % 2 == 0;
-            for dx in -half..=half {
-                // Round: brightest left of the middle, dark at the sides.
-                let round = (1. - ((dx as f32 / (half as f32 + 1.)) + 0.25).powi(2) / 1.5).clamp(0., 0.99);
-                let char = if dx.abs() == half { b'|' } else { b".:-=+*#%"[(round * 8.) as usize] };
-                let color = match (red, round > 0.72) {
-                    (true, true) => CLAY,
-                    (true, false) => DARK_CLAY,
-                    (false, true) => 5,
-                    (false, false) => 3,
+            let half = (6.4 + 3.4 * k + 4. * k.powi(5)) * size;
+            for dx in -half as i32..=half as i32 {
+                let nx = dx as f32 / (half + 0.4);
+                let round = (1. - nx * nx).sqrt();
+                // The foot is a circle too: its sides end higher than its front.
+                if row as f32 > foot as f32 + 1.6 * round - 0.6 {
+                    continue;
+                }
+                // A stripe winds up it. Rings above our eyes bow upwards.
+                let ring = row as f32 - (1. - round) * (eyes - row as f32) * 0.12;
+                let red = (ring / (10. * size) + nx.asin() / PI * 1.1 + 40.).fract() < 0.5;
+                // Lit from the left, darker to the right and downwards, and by the lamp as it turns.
+                let turned = (nx * beam.0 - round * beam.1).max(0.).powi(3) * (1. - k).powi(2) * 0.35;
+                let shade = (0.78 * (-0.62 * nx + 0.78 * round).max(0.) + 0.06) * (1. - 0.38 * k) + turned;
+                let char = b".:-=+*#%@@"[((shade * 10.) as usize).min(9)];
+                let color = match (red, shade) {
+                    (true, v) if v > 0.85 => BLUSH,
+                    (true, v) if v > 0.3 => CLAY,
+                    (true, _) => DARK_CLAY,
+                    (false, v) if v > 0.55 => CREAM,
+                    (false, v) if v > 0.34 => 5,
+                    (false, v) if v > 0.2 => 4,
+                    (false, v) if v > 0.12 => 3,
+                    _ => 2,
                 };
                 put(&mut self.cells, self.cols, &[char], cx + dx, row, color);
             }
         }
-        for (k, window) in [(0.28, "[]"), (0.58, "[]")] {
-            self.put(window, cx - 1, top + (tall * k) as i32, CREAM);
+        for (k, dx) in [(0.24, -2), (0.5, 1), (0.74, -1)] {
+            let row = top + (tall * k) as i32;
+            self.put(r"/\", cx + dx - 1, row - 1, 3);
+            self.put("[]", cx + dx - 1, row, CREAM);
         }
         for i in 0..4 {
-            self.put(if i == 0 { ".--." } else { "|  |" }, cx - 2, foot - 4 + i, BLUSH);
+            self.put([" __ ", "/  \\", "|  |", "| .|"][i as usize], cx - 2, foot - 3 + i, if i == 0 { 4 } else { BLUSH });
         }
-        let deck = (9. * size) as usize;
-        self.put(&"_".repeat(deck * 2 + 1), cx - deck as i32, top - 2, RIM);
-        self.put(&"|".repeat(deck * 2 + 1), cx - deck as i32, top - 1, RIM);
-        self.put(&"=".repeat(deck * 2 + 1), cx - deck as i32, top, 5);
+        // The gallery, seen from below: a rail, the floor, and the shadow under it.
+        let deck = (10. * size) as usize;
+        let rail: String = (0..deck * 2 + 1).map(|i| if i % 3 == 0 { '|' } else { '_' }).collect();
+        for (row, text, color) in [
+            (top - 2, rail, 4),
+            (top - 1, format!("({})", "=".repeat(deck * 2 - 1)), 5),
+            (top, format!("'-{}-'", "_".repeat((deck * 2).saturating_sub(7))), 3),
+            (top + 1, format!("\\{}/", "#".repeat((deck * 2).saturating_sub(7))), DARK_CLAY),
+        ] {
+            self.put(&text, cx - text.len() as i32 / 2, row, color);
+        }
 
         // The lamp. It flares when the beam comes our way.
-        let angle = self.phase(std::f64::consts::TAU / TURN);
-        let facing = angle.sin().max(0.).powi(6);
+        let facing = (-beam.1).max(0.).powi(6);
         let (spin, wave) = (self.phase(0.1), self.phase(2.));
-        let reach = (radius * 1.2 / self.ch as f32) as i32 + 1;
-        for row in cy - reach..=cy + reach {
+        let radius = 10. * size * self.ch as f32;
+        let reach = (radius * 1.25 / self.ch as f32) as i32 + 1;
+        for row in cy - reach..=(cy + reach).min(top - 3) {
             for x in cx - reach * 2..=cx + reach * 2 {
                 let px = (x - cx) as f32 * self.cw as f32 / radius;
                 let py = (row - cy) as f32 * self.ch as f32 / radius;
-                let gap = spark(px, py, spin, 1. + 0.08 * facing).0;
-                if row > top - 3 || gap > 0.24 {
-                    continue;
-                }
-                let ink = 0.5 + 0.5 * ((px * px + py * py).sqrt() * 7. - wave).sin();
-                let (char, color) = if gap > 0. {
+                let gap = spark(px, py, spin, 1. + 0.1 * facing).0;
+                let r = (px * px + py * py).sqrt();
+                let ink = 0.5 + 0.5 * (r * 7. - wave).sin();
+                // White in the middle, clay at the tips.
+                let hot = 1.15 - r + 0.25 * ink + facing;
+                let (char, color) = if gap < 0. {
+                    (BODY[((hot * 5.).clamp(0., 5.)) as usize], if hot > 0.95 { CREAM } else if hot > 0.55 { BLUSH } else { CLAY })
+                } else if gap < 0.2 {
                     (b' ', 0) // room to see its shape
                 } else {
-                    (BODY[(ink * 5.99) as usize], if ink + facing * 1.2 > 0.92 { CREAM } else if ink > 0.45 { BLUSH } else { CLAY })
+                    continue;
                 };
                 put(&mut self.cells, self.cols, &[char], x, row, color);
+            }
+        }
+    }
+
+    /// Tall grass right in front of us, at both sides: a dark shape, moving in the wind.
+    fn grass(&mut self) {
+        let wind = self.phase(1.1);
+        let size = self.rows as f32 / 68.;
+        for x in 0..self.cols as i32 {
+            let at = x as f32 / self.cols as f32;
+            let edge = ((0.2 - at) / 0.2).max((at - 0.8) / 0.2);
+            if edge <= 0. {
+                continue;
+            }
+            let clump = ((5. + 15. * edge.powf(1.3)) * size) as i32;
+            for up in 0..clump * 3 / 4 {
+                put(&mut self.cells, self.cols, b" ", x, self.rows as i32 - 1 - up, 0);
+            }
+        }
+        for x in 0..self.cols as i32 {
+            let at = x as f32 / self.cols as f32;
+            let own = self.grain[x as usize];
+            let edge = ((0.2 - at) / 0.2).max((at - 0.8) / 0.2);
+            if edge <= 0. || own < 0.3 {
+                continue;
+            }
+            let high = ((5. + 15. * edge.powf(1.3)) * (0.5 + 0.6 * own) * size) as i32;
+            for up in 0..high {
+                let k = up as f32 / high as f32;
+                let bend = |k: f32| (own * 14. - 9. + 2. * (wind + at * 9.).sin()) * k * k;
+                let turn = bend(k + 0.1) - bend(k);
+                let char = if k > 0.88 { b'\'' } else if turn > 0.35 { b'/' } else if turn < -0.35 { b'\\' } else { b'|' };
+                let color = if own > 0.8 { 3 } else if own > 0.55 { LAND + 1 } else { LAND };
+                put(&mut self.cells, self.cols, &[char], x + bend(k).round() as i32, self.rows as i32 - 1 - up, color);
             }
         }
     }
@@ -306,22 +448,34 @@ impl Art {
         }
         self.wait -= dt;
         if self.wait <= 0. {
-            let post = self.cols as f32 * LAMP.0;
-            self.goal = post - 30. - self.rng.next() * 14.;
+            self.goal = self.cols as f32 * (0.33 + 0.1 * self.rng.next());
             self.wait = 9. + self.rng.next() * 9.;
             self.line = self.rng.pick(&LINES);
             self.said = -((self.goal - self.walker).abs() / 5. + 1.);
         }
     }
 
+    /// The row Clawd stands on.
+    fn feet(&self) -> i32 {
+        (self.rows as f32 * 0.86) as i32
+    }
+
     fn clawd(&mut self) {
-        let x = self.walker.round() as i32;
-        let y = self.ground(x + 9) - 4;
+        let (x, y) = (self.walker.round() as i32, self.feet() - 4);
+        // Its shadow, away from the lamp.
+        for row in 0..4 {
+            for dx in 3..15 {
+                let at = (x + dx - row * 3, y + 5 + row);
+                if at.0 >= 0 && at.0 < self.cols as i32 && at.1 < self.rows as i32 && (dx + row) % 4 != 0 {
+                    put(&mut self.cells, self.cols, b" ", at.0, at.1, 0);
+                }
+            }
+        }
         let walking = (self.goal - self.walker).abs() > 0.3;
         let step = walking.then_some((self.tick / 2) as usize);
         clawd(&mut self.cells, self.cols, x, y, step, self.clock % 5.1 < 0.17, (CLAY, CREAM));
         // A lantern of its own.
-        self.put("|", x + 18, y + 1, RIM);
+        self.put("_", x + 18, y + 1, 4);
         self.put("(*)", x + 17, y + 2, if self.tick % 7 < 5 { CREAM } else { BLUSH });
         if (0. ..7.).contains(&self.said) {
             let typed = ((self.said * 18.) as usize).min(self.line.len());
