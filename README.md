@@ -49,4 +49,5 @@ On a 1366x768 display, that took 2 to 6% of one core of a Ryzen 7 250 while movi
 
 ---
 
-A fan project, not made or endorsed by Anthropic. Claude is a trademark of Anthropic.
+[MIT license](LICENSE). A fan project, not made or endorsed by Anthropic. Claude is a trademark of
+Anthropic, and the license doesn't cover its name or logo.
