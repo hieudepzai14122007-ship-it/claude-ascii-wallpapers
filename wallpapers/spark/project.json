@@ -1,0 +1,7 @@
+{
+  "title": "Claude ASCII (Rust)",
+  "description": "A Claude spark made of characters, with thoughts drifting out of it and Clawd wandering along the bottom.",
+  "type": "application",
+  "file": "claude-ascii.exe",
+  "preview": "preview.png"
+}

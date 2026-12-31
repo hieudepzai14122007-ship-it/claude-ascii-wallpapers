@@ -1,0 +1,52 @@
+# Claude ASCII wallpapers
+
+Four live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
+plain GDI: no browser, no video, no GPU code. Each one takes about 3 MB of memory.
+
+They run in [frame-rust](https://github.com/aliumutidiz/frame-rust), which puts them behind the
+desktop icons.
+
+| | |
+|---|---|
+| ![A Claude spark made of characters](wallpapers/spark/preview.png) **Spark**: a turning Claude spark with thoughts drifting out of it, and Clawd wandering below. | ![Clawd in a boat at night](wallpapers/fishing/preview.png) **Clawd Fishing**: Clawd fishes for ideas at night. Sometimes it's a bug, or a sock. |
+| ![A blooming bonsai](wallpapers/bonsai/preview.png) **Clawd's Bonsai**: a tree grows, blooms, turns, drops its leaves and is snowed on in five minutes, with a haiku for each season. No two are the same. | ![A planet with a ring](wallpapers/planet/preview.png) **Planet of Thoughts**: a turning planet whose great storm is the Claude spark, with thoughts in its ring. |
+
+## Install
+
+You need [Rust](https://rustup.rs) with the MSVC toolchain, and frame-rust.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+Then import a folder from `wallpapers` in frame-rust, or copy it into
+`%LOCALAPPDATA%\frame-rust\downloads`.
+
+## When it moves
+
+Each display decides for itself, twice a second:
+
+| | Speed |
+|---|---|
+| You're on the desktop | about 21 frames a second |
+| You're using an app, and this display has no window on it | about 10 frames a second |
+| You're using an app, and this display has a window on it | stands still |
+
+Turn off **Pause while an app is in use** in frame-rust, or it stops every display at once.
+
+On a 1366x768 display, that took 2 to 6% of one core of a Ryzen 7 250 while moving.
+
+## Change it
+
+| File | What's in it |
+|---|---|
+| `src/art.rs` | Spark, and what the scenes share |
+| `src/sea.rs`, `src/tree.rs`, `src/planet.rs` | The other scenes; words and colours are at the top of each |
+| `src/pace.rs` | When it moves, and how fast |
+| `src/main.rs` | The window and the drawing |
+
+`cargo test` tests Spark; add `--features sea`, `tree` or `planet` for the others.
+
+---
+
+A fan project, not made or endorsed by Anthropic. Claude is a trademark of Anthropic.
