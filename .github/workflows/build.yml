@@ -1,0 +1,53 @@
+# Tests the scenes on Linux, where they can be previewed, and builds the wallpapers on Windows.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scenes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: cargo test --release --lib
+      - name: Preview
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq librsvg2-bin fonts-dejavu-core
+          mkdir previews
+          for scene in $(ls wallpapers); do
+            for seconds in 15 100 215; do
+              cargo run -q --release --example preview -- $scene $seconds | rsvg-convert -w 960 -o previews/$scene-$seconds.png
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previews
+          path: previews
+      - name: Check the Windows part
+        run: |
+          rustup target add x86_64-pc-windows-msvc
+          for scene in $(ls wallpapers); do
+            [ $scene = spark ] && scene=default
+            cargo check --target x86_64-pc-windows-msvc --features $scene
+          done
+
+  wallpapers:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: cargo test --bin claude-ascii
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wallpapers
+          path: wallpapers

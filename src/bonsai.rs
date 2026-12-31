@@ -1,6 +1,6 @@
 //! Clawd's bonsai: a tree grows, blooms, turns green, lets its leaves go and is snowed on; then
 //! another one grows. Everything follows from the tree's age, so nothing is simulated.
-//! Built with `--features tree`.
+//! Built with `--features bonsai`.
 
 use crate::art::{self, Rng, cell, clawd, put, spark, stroke};
 use std::collections::HashSet;

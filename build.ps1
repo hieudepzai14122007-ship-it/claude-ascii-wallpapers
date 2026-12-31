@@ -1,11 +1,28 @@
-# Builds the wallpapers into wallpapers\<name>, ready to import in frame-rust.
+# Builds every wallpaper into wallpapers\<name>. With -Install they also go into frame-rust's library.
+param([switch]$Install)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$scenes = [ordered]@{ spark = ''; fishing = 'sea'; bonsai = 'tree'; planet = 'planet' }
-foreach ($name in $scenes.Keys) {
-    $features = if ($scenes[$name]) { '--features', $scenes[$name] } else { @() }
+$scenes = Get-ChildItem wallpapers -Directory
+foreach ($scene in $scenes) {
+    # Spark is what comes out without a feature.
+    $features = if ($scene.Name -ne 'spark') { '--features', $scene.Name } else { @() }
     cargo build --release --target-dir target @features
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
-    $file = (Get-Content "wallpapers\$name\project.json" -Raw | ConvertFrom-Json).file
-    Copy-Item target\release\claude-ascii.exe "wallpapers\$name\$file"
+    $file = (Get-Content "$($scene.FullName)\project.json" -Raw | ConvertFrom-Json).file
+    Copy-Item target\release\claude-ascii.exe "$($scene.FullName)\$file"
 }
+if (!$Install) { return }
+
+# frame-rust keeps the program that is playing open, so it has to stop for a moment.
+$was = Get-Process frame-rust -ErrorAction Ignore
+if ($was) { $was | Stop-Process -Force; Start-Sleep 2 }
+foreach ($scene in $scenes) {
+    $to = "$env:LOCALAPPDATA\frame-rust\downloads\claude-$($scene.Name)"
+    New-Item -ItemType Directory -Force $to | Out-Null
+    Copy-Item "$($scene.FullName)\*" $to -Force
+}
+if ($was) {
+    if (Get-ScheduledTask frame-rust -ErrorAction Ignore) { Start-ScheduledTask frame-rust }
+    else { Start-Process "$env:LOCALAPPDATA\Programs\frame-rust\frame-rust.exe" --minimized }
+}
+"Installed: $($scenes.Name -join ', ')"

@@ -16,11 +16,11 @@ desktop icons.
 You need [Rust](https://rustup.rs) with the MSVC toolchain, and frame-rust.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build.ps1
+powershell -ExecutionPolicy Bypass -File build.ps1 -Install
 ```
 
-Then import a folder from `wallpapers` in frame-rust, or copy it into
-`%LOCALAPPDATA%\frame-rust\downloads`.
+This adds all of them to frame-rust's library. Without `-Install` it only builds them, into
+`wallpapers`, and you can import a folder from there.
 
 ## When it moves
 
@@ -41,11 +41,12 @@ On a 1366x768 display, that took 2 to 6% of one core of a Ryzen 7 250 while movi
 | File | What's in it |
 |---|---|
 | `src/art.rs` | Spark, and what the scenes share |
-| `src/sea.rs`, `src/tree.rs`, `src/planet.rs` | The other scenes; words and colours are at the top of each |
+| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs` | The other scenes; words and colours are at the top of each |
 | `src/pace.rs` | When it moves, and how fast |
 | `src/main.rs` | The window and the drawing |
 
-`cargo test` tests Spark; add `--features sea`, `tree` or `planet` for the others.
+`cargo test` tests them all. The scenes don't need Windows: `cargo run --example preview -- planet 40`
+prints a picture (SVG) of one, 40 seconds in. [CLAUDE.md](CLAUDE.md) says how to add another.
 
 ---
 

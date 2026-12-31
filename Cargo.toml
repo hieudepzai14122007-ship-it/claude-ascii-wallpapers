@@ -6,12 +6,13 @@ license = "MIT"
 publish = false
 
 [features]
-# One of these builds another scene instead of the spark: Clawd fishing, a bonsai, a planet.
-sea = []
-tree = []
+default = []
+# One of these builds another scene instead of the spark: see src/main.rs.
+bonsai = []
+fishing = []
 planet = []
 
-[dependencies]
+[target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation", "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",

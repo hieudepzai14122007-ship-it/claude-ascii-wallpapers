@@ -1,5 +1,5 @@
 //! The second wallpaper: Clawd fishing at night, under a Claude spark for a moon.
-//! Built with `--features sea`.
+//! Built with `--features fishing`.
 
 use crate::art::{self, BODY, CLAWD, Rng, cell, spark, stroke};
 

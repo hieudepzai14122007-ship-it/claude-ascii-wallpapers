@@ -2,24 +2,16 @@
 //! with GDI. frame-rust finds the window, puts it behind the desktop icons and closes it.
 #![windows_subsystem = "windows"]
 
-#[allow(dead_code)] // the other scenes borrow from it
-mod art;
 mod pace;
-#[cfg(feature = "planet")]
-mod planet;
-#[cfg(feature = "sea")]
-mod sea;
-#[cfg(feature = "tree")]
-mod tree;
 
-#[cfg(not(any(feature = "planet", feature = "sea", feature = "tree")))]
-use art::{Art, COLORS};
+#[cfg(not(any(feature = "bonsai", feature = "fishing", feature = "planet")))]
+use claude_ascii::art::{Art, COLORS};
+#[cfg(feature = "bonsai")]
+use claude_ascii::bonsai::{Art, COLORS};
+#[cfg(feature = "fishing")]
+use claude_ascii::fishing::{Art, COLORS};
 #[cfg(feature = "planet")]
-use planet::{Art, COLORS};
-#[cfg(feature = "sea")]
-use sea::{Art, COLORS};
-#[cfg(feature = "tree")]
-use tree::{Art, COLORS};
+use claude_ascii::planet::{Art, COLORS};
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
 use std::time::Instant;
