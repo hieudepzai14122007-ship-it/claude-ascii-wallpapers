@@ -3,6 +3,7 @@ pub mod art;
 pub mod bonsai;
 pub mod circuit;
 pub mod fishing;
+pub mod library;
 pub mod lighthouse;
 pub mod limbus;
 pub mod planet;

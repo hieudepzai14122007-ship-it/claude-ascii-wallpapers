@@ -70,11 +70,16 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
 - **A new idea each time**, not a variation. Done: the spark itself, fishing at night, a bonsai through
   the seasons, a ringed planet, a lighthouse whose light makes the fog readable,
   and, off the theme because it was asked for, Limbus Company (Dante's clock and the bus);
-  a circuit board where a wave goes through a diode, an op-amp and a transistor to a lamp. Not done, as a start: a
-  night train, a library, an aquarium, a clockwork, a city seen through rain.
+  a circuit board where a wave goes through a diode, an op-amp and a transistor to a lamp;
+  an endless library with Clawd on a ladder. Not done, as a start: a night train, an aquarium,
+  a clockwork, a city seen through rain.
 - **Depth.** The user called a side-on scene "kinda flat". Use real perspective, layers from near to far,
   and light that falls on things. `src/circuit.rs` traces rays once and only lights them anew;
-  `src/limbus.rs` has a street that moves.
+  `src/limbus.rs` has a street that moves, `src/library.rs` a hall.
+- **Rich.** Another was "kinda too simple". Several things going on at different distances and speeds,
+  with details worth finding.
+- **But not cluttered.** The library was "hơi rối" with a book in every cell. Detail belongs close by; far things
+  are blocks of one dim colour, and only the subject is bright.
 - Leave the bottom 48 pixels at 1080p without anything important (`bar`, the taskbar), and the top left
   not too busy (icons).
 

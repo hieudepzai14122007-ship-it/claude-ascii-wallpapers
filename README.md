@@ -1,6 +1,6 @@
 # Claude ASCII wallpapers
 
-Seven live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
+Eight live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
 plain GDI: no browser, no video, no GPU code. Each one takes about 3 MB of memory.
 
 They run in [frame-rust](https://github.com/aliumutidiz/frame-rust), which puts them behind the
@@ -11,7 +11,7 @@ desktop icons.
 | ![A Claude spark made of characters](wallpapers/spark/preview.png) **Spark**: a turning Claude spark with thoughts drifting out of it, and Clawd wandering below. | ![Clawd in a boat at night](wallpapers/fishing/preview.png) **Clawd Fishing**: Clawd fishes for ideas at night. Sometimes it's a bug, or a sock. |
 | ![A blooming bonsai](wallpapers/bonsai/preview.png) **Clawd's Bonsai**: a tree grows, blooms, turns, drops its leaves and is snowed on in five minutes, with a haiku for each season. No two are the same. | ![A planet with a ring](wallpapers/planet/preview.png) **Planet of Thoughts**: a turning planet whose great storm is the Claude spark, with thoughts in its ring. |
 | ![A lighthouse in fog](wallpapers/lighthouse/preview.png) **Clawd's Lighthouse**: the fog is made of words, and you can only read them where the light falls. Each turn shows others. | ![A burning clock over a street](wallpapers/limbus/preview.png) **Turn Back the Clock**: Limbus Company fan art. Dante's clock shows your time, with a flame for each Sinner. When one goes out, the clock turns back. |
-| ![A circuit board with a lamp](wallpapers/circuit/preview.png) **Small Signal**: a circuit at work. The diode halves the wave, the op-amp makes it bigger, the transistor lights the spark. Live graphs show each part at work, and Clawd explains. | |
+| ![A circuit board with a lamp](wallpapers/circuit/preview.png) **Small Signal**: a circuit at work. The diode halves the wave, the op-amp makes it bigger, the transistor lights the spark. Live graphs show each part at work, and Clawd explains. | ![A shaft of bookshelves around a bright spark](wallpapers/library/preview.png) **The Infinite Library**: shelves, balconies and bridges without end, lit by the spark. Clawd rolls past on a ladder and takes out a book now and then. |
 
 ## Install
 
@@ -43,7 +43,7 @@ On a 1366x768 display, that took 2 to 6% of one core of a Ryzen 7 250 while movi
 | File | What's in it |
 |---|---|
 | `src/art.rs` | Spark, and what the scenes share |
-| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs`, `src/lighthouse.rs`, `src/limbus.rs`, `src/circuit.rs` | The other scenes; words and colours are at the top of each |
+| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs`, `src/lighthouse.rs`, `src/limbus.rs`, `src/circuit.rs`, `src/library.rs` | The other scenes; words and colours are at the top of each |
 | `src/pace.rs` | When it moves, and how fast |
 | `src/main.rs` | The window and the drawing |
 
