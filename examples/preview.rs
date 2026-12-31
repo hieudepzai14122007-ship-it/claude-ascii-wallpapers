@@ -42,9 +42,10 @@ fn main() {
         Some("bonsai") => draw!(bonsai, seconds, seed),
         Some("fishing") => draw!(fishing, seconds, seed),
         Some("lighthouse") => draw!(lighthouse, seconds, seed),
+        Some("limbus") => draw!(limbus, seconds, seed),
         Some("planet") => draw!(planet, seconds, seed),
         _ => {
-            eprintln!("which scene? spark, bonsai, fishing, lighthouse or planet");
+            eprintln!("which scene? spark, bonsai, fishing, lighthouse, limbus or planet");
             std::process::exit(2);
         }
     }

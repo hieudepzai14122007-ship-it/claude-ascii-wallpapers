@@ -68,7 +68,8 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
 - **Colours:** clay `d97757` and cream `f3e9dc` for what matters, on a near-black that isn't blue, plus
   a few muted ones the scene needs. Dim things are dim: at most one or two bright spots.
 - **A new idea each time**, not a variation. Done: the spark itself, fishing at night, a bonsai through
-  the seasons, a ringed planet, a lighthouse whose light makes the fog readable. Not done, as a start: a
+  the seasons, a ringed planet, a lighthouse whose light makes the fog readable,
+  and, off the theme because it was asked for, Limbus Company (Dante's clock and the bus). Not done, as a start: a
   night train, a library, an aquarium, a clockwork, a city seen through rain.
 - Leave the bottom 48 pixels at 1080p without anything important (`bar`, the taskbar), and the top left
   not too busy (icons).
