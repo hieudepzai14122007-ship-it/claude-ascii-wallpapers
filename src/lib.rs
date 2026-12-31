@@ -2,4 +2,5 @@
 pub mod art;
 pub mod bonsai;
 pub mod fishing;
+pub mod lighthouse;
 pub mod planet;

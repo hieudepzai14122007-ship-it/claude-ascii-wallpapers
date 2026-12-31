@@ -2,7 +2,7 @@
 
 Live wallpapers for Windows made only of characters, on one theme: **ASCII and Claude**. Rust, plain
 GDI, one small program per wallpaper. [frame-rust](https://github.com/aliumutidiz/frame-rust) puts the
-window behind the desktop icons. [README.md](README.md) shows the four there are.
+window behind the desktop icons. [README.md](README.md) shows the ones there are.
 
 The usual request here is "make another wallpaper", often from a phone, in a cloud session on Linux.
 Everything needed for that is below. Answer in the language the user writes in.
@@ -68,8 +68,8 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
 - **Colours:** clay `d97757` and cream `f3e9dc` for what matters, on a near-black that isn't blue, plus
   a few muted ones the scene needs. Dim things are dim: at most one or two bright spots.
 - **A new idea each time**, not a variation. Done: the spark itself, fishing at night, a bonsai through
-  the seasons, a ringed planet. Not done, as a start: a night train, a library, a lighthouse in fog, an
-  aquarium, a clockwork, a city seen through rain.
+  the seasons, a ringed planet, a lighthouse whose light makes the fog readable. Not done, as a start: a
+  night train, a library, an aquarium, a clockwork, a city seen through rain.
 - Leave the bottom 48 pixels at 1080p without anything important (`bar`, the taskbar), and the top left
   not too busy (icons).
 
