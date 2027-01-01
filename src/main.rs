@@ -4,7 +4,7 @@
 
 mod pace;
 
-#[cfg(not(any(feature = "blackhole", feature = "bonsai", feature = "circuit", feature = "city", feature = "fishing", feature = "island", feature = "library", feature = "lighthouse", feature = "limbus", feature = "observatory", feature = "planet", feature = "railway", feature = "whale")))]
+#[cfg(not(any(feature = "blackhole", feature = "bonsai", feature = "circuit", feature = "city", feature = "fishing", feature = "house", feature = "island", feature = "library", feature = "lighthouse", feature = "limbus", feature = "observatory", feature = "planet", feature = "railway", feature = "whale")))]
 use claude_ascii::art::{Art, COLORS};
 #[cfg(feature = "bonsai")]
 use claude_ascii::bonsai::{Art, COLORS};
@@ -22,6 +22,8 @@ use claude_ascii::city::{Art, COLORS};
 use claude_ascii::railway::{Art, COLORS};
 #[cfg(feature = "observatory")]
 use claude_ascii::observatory::{Art, COLORS};
+#[cfg(feature = "house")]
+use claude_ascii::house::{Art, COLORS};
 #[cfg(feature = "island")]
 use claude_ascii::island::{Art, COLORS};
 #[cfg(feature = "library")]
@@ -51,6 +53,8 @@ const LOOK: usize = 3;
 const GLYPHS: i32 = 95;
 /// Rows of cells sent to the screen together. A call per cell cost 16 ms a frame.
 const BAND: usize = 8;
+/// So many columns without a change, and what is behind them is sent on its own.
+const GAP: usize = 24;
 
 struct App {
     art: Art,
@@ -166,30 +170,28 @@ impl App {
         let (stride, atlas_w) = (cols * cw, GLYPHS as usize * cw);
         let bands = self.art.cells.chunks(BAND * cols).zip(self.shown.chunks_mut(BAND * cols));
         for (i, (cells, shown)) in bands.enumerate() {
-            // The columns that hold every change of this band.
-            let changed = (0..cells.len()).filter(|&k| cells[k] != shown[k]).map(|k| k % cols);
-            let Some((from, to)) = changed.fold(None, |span, x| {
-                let (from, to) = span.unwrap_or((x, x));
-                Some((from.min(x), to.max(x)))
-            }) else {
-                continue;
-            };
-            for (row, line) in cells.chunks(cols).enumerate() {
-                for (x, &cell) in (from..).zip(&line[from..=to]) {
-                    let glyph = (cell >> 7) as usize * ch * atlas_w + ((cell & 127) as usize - 32) * cw;
-                    for y in 0..ch {
-                        let (a, b) = (glyph + y * atlas_w, (row * ch + y) * stride + x * cw);
-                        self.band[b..b + cw].copy_from_slice(&self.atlas[a..a + cw]);
-                    }
-                }
-            }
+            // The columns with a change. Those close to each other are sent together, as each call costs too.
+            let changed: Vec<usize> =
+                (0..cols).filter(|&x| (x..cells.len()).step_by(cols).any(|k| cells[k] != shown[k])).collect();
             shown.copy_from_slice(cells);
-            let (x, y, w) = ((from * cw) as i32, (i * BAND * ch) as i32, ((to + 1 - from) * cw) as u32);
             let h = cells.len() / cols * ch; // the last band can be shorter
             let info = pixels(stride as i32, h as i32);
-            unsafe {
-                SetDIBitsToDevice(dc, x, y, w, h as u32, x, 0, 0, h as u32,
-                    self.band.as_ptr().cast(), &info, DIB_RGB_COLORS);
+            for run in changed.chunk_by(|a, b| b - a < GAP) {
+                let (from, to) = (run[0], run[run.len() - 1]);
+                for (row, line) in cells.chunks(cols).enumerate() {
+                    for (x, &cell) in (from..).zip(&line[from..=to]) {
+                        let glyph = (cell >> 7) as usize * ch * atlas_w + ((cell & 127) as usize - 32) * cw;
+                        for y in 0..ch {
+                            let (a, b) = (glyph + y * atlas_w, (row * ch + y) * stride + x * cw);
+                            self.band[b..b + cw].copy_from_slice(&self.atlas[a..a + cw]);
+                        }
+                    }
+                }
+                let (x, y, w) = ((from * cw) as i32, (i * BAND * ch) as i32, ((to + 1 - from) * cw) as u32);
+                unsafe {
+                    SetDIBitsToDevice(dc, x, y, w, h as u32, x, 0, 0, h as u32,
+                        self.band.as_ptr().cast(), &info, DIB_RGB_COLORS);
+                }
             }
         }
     }

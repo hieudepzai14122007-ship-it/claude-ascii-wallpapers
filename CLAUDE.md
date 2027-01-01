@@ -80,7 +80,9 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
   galaxies are real orbits; the first version, a dome from outside with a round picture, had "no depth");
   a floating island that turns (`src/island.rs`: a real 3D world of blocks, one ray per cell and one to each light;
   the air knows how far the next block is, so rays jump. Add to it by writing blocks in `World::new`;
-  its characters are smaller, with `fine_grid`, which the user asked for to see the shapes better).
+  its characters are smaller, with `fine_grid`, which the user asked for to see the shapes better);
+  a dollhouse without its front wall (`src/house.rs`: boxes, balls and tubes in tables, one per room. The cut stays still and
+  only what is behind it shifts; rays are traced again only while we move, and shadows are remembered).
   Not done, as a start: an aquarium, a clockwork, a city seen through rain.
 - **Depth.** The user called a side-on scene "kinda flat". Use real perspective, layers from near to far,
   and light that falls on things. `src/circuit.rs` traces rays once and only lights them anew;
@@ -105,10 +107,10 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
 
 - `step` gets the time since the last frame, up to 0.25 s, at 10 or 21 frames a second. Never count
   frames. A display can stand still for hours and go on.
-- **Drawing is what costs.** `main.rs` keeps the cells on screen and sends only bands of 8 rows that
-  changed, between the first and last change. So let still things be still: move slow things in whole
-  cells, and recompute a background 5 or 6 times a second (`TIDE`, `TICKS`), not every frame. One call
-  per cell was tried: 16 ms a frame.
+- **Drawing is what costs.** `main.rs` keeps the cells on screen and sends only what changed: in bands of 8
+  rows, the runs of columns with changes close to each other (`GAP`). So let still things be still: move slow
+  things in whole cells, and recompute a background 5 or 6 times a second (`TIDE`, `TICKS`), not every frame.
+  One call per cell was tried: 16 ms a frame.
 - Angles that grow with time go through `phase()` (an `f64` clock, reduced first), so they stay exact
   for weeks.
 - Characters must be printable ASCII (32 to 126): the glyph sheet has nothing else. A cell is
