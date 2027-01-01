@@ -8,6 +8,7 @@ pub mod fishing;
 pub mod library;
 pub mod lighthouse;
 pub mod limbus;
+pub mod observatory;
 pub mod planet;
 pub mod railway;
 pub mod whale;
