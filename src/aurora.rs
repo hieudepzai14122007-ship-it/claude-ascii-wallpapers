@@ -543,25 +543,11 @@ impl Art {
         for row in top.max(0.) as usize..(self.seen([0., 0., at[2] - 14.]).1 as usize + 1).min(self.rows) {
             for col in (x - wide).max(0.) as usize..((x + wide).max(0.) as usize).min(self.cols) {
                 let d = self.ray(col, row);
-                let mut t = at[2] - 26.;
-                let mut free = 9.;
-                while t < at[2] + 26. {
-                    free = house::body(own(along([0., EYE, 0.], d, t)), 0.6);
-                    if free < 0.05 {
-                        break;
-                    }
-                    t += (free * 0.75 * SIZE).max(0.1);
-                }
-                let p = along([0., EYE, 0.], d, t);
-                if free > 0.2 || p[1] < 0. {
+                let Some((t, n)) = house::strike(own([0., EYE, 0.]), own(along(at, d, 1.)), (at[2] - 26., at[2] + 26.), 0.6) else { continue };
+                if EYE + d[1] * t < 0. {
                     continue;
                 }
-                let n = unit(std::array::from_fn(|k| {
-                    let (mut a, mut b) = (p, p);
-                    a[k] += 0.4;
-                    b[k] -= 0.4;
-                    house::body(own(a), 0.6) - house::body(own(b), 0.6)
-                }));
+                let n = [n[1] * sin - n[0] * cos, n[0] * sin + n[1] * cos, n[2]];
                 let k = 0.12 + 0.5 * n[1].max(0.) * (0.45 + self.glow(col).1) + 0.2 * (-n[0]).max(0.);
                 // The water mirrors it, and shakes that.
                 let low = 2 * self.seen([0., 0., at[2] - 8.]).1 as usize - row;

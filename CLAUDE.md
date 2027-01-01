@@ -16,7 +16,7 @@ Then show them the picture. For a scene called `NAME`:
    `COLORS: [u32; N]` (0xRRGGBB, the background first) and an `Art` with the public fields
    `cw, ch, cols, rows, cells`, plus `Art::new(width, height, bar, seed)` and `step(dt)`, which moves
    on by `dt` seconds and fills `cells`. Borrow from `src/art.rs`: `grid`, `put`, `cell`, `clawd`,
-   `spark`, `stroke`, `Rng`, `THOUGHTS`, and for 3D `Thing`, `meet` and `crab` (Clawd as boxes).
+   `spark`, `stroke`, `Rng`, `THOUGHTS`, `say` (a line of speech), and for 3D `Thing`, `meet` and `crab` (Clawd as boxes).
 2. **`src/lib.rs`**: `pub mod NAME;`
 3. **`src/main.rs`**: a `use` line behind `feature = "NAME"`, and `NAME` in the `not(any(...))` above it.
 4. **`Cargo.toml`**: `NAME = []` under `[features]`.
@@ -84,7 +84,9 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
   a dollhouse without its front wall (`src/house.rs`: boxes, balls and tubes in tables, one per room. The cut stays still and
   only what is behind it shifts; rays are traced again only while we move, and shadows are remembered);
   a lake under northern lights, without a word, as "something more ambient" was asked for (`src/aurora.rs`: a curtain is a
-  curve over the ground, and its folds add up by themselves. The sky is made of upright characters, the water of flat ones).
+  curve over the ground, and its folds add up by themselves. The sky is made of upright characters, the water of flat ones);
+  a balloon over a sea of clouds (`src/clouds.rs`: hills from a tile of round puffs, walked over column by column, half of
+  the columns in each step. The user wanted random words in it, as in the others: talk, banners, and clouds made of a word).
   Not done, as a start: an aquarium, a clockwork, a city seen through rain.
 - **Depth.** The user called a side-on scene "kinda flat". Use real perspective, layers from near to far,
   and light that falls on things. `src/circuit.rs` traces rays once and only lights them anew;

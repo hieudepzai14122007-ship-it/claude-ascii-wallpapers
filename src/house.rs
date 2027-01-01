@@ -1096,13 +1096,7 @@ impl Art {
             return;
         }
         let (x, y) = self.seen(place);
-        let x = (x as i32 - text.len() as i32 / 2).clamp(1, (self.cols as i32 - text.len() as i32 - 1).max(1));
-        // A dark ground, so that it can be read over anything.
-        let blank = [b' '; 64];
-        for row in -1..=1 {
-            put(&mut self.cells, self.cols, &blank[..text.len() + 4 - 2 * usize::from(row != 0)], x - 2 + i32::from(row != 0), y as i32 + row, 0);
-        }
-        put(&mut self.cells, self.cols, &text.as_bytes()[..n], x, y as i32, color);
+        art::say(&mut self.cells, self.cols, text, n, x as i32 - text.len() as i32 / 2, y as i32, color);
     }
 }
 
@@ -1288,6 +1282,25 @@ pub fn body(p: V, beat: f32) -> f32 {
     let fluke = egg([-14.6 - back, tail + 0.25 * p[2].abs(), side * 3.2], [2.1, 0.75, 4.2]);
     let fin = egg([3.4 - (p[2].abs() - 5.) * 0.5, -2.6 - 0.35 * (p[2].abs() - 4.) + 0.3 * beat.sin(), side * 5.6], [1.9, 0.6, 3.2]);
     trunk.min(fluke).min(fin)
+}
+
+/// Where a ray meets the whale between two places on it, and the way out of its skin there. All as the whale sees it.
+pub fn strike(o: V, d: V, (from, to): (f32, f32), beat: f32) -> Option<(f32, V)> {
+    let (mut t, pace) = (from, 0.75 / dot(d, d).sqrt());
+    while t < to {
+        let p = along(o, d, t);
+        let free = body(p, beat);
+        if free < 0.03 {
+            return Some((t, unit(std::array::from_fn(|k| {
+                let (mut a, mut b) = (p, p);
+                a[k] += 0.17;
+                b[k] -= 0.17;
+                body(a, beat) - body(b, beat)
+            }))));
+        }
+        t += free.max(0.05) * pace;
+    }
+    None
 }
 
 #[cfg(test)]

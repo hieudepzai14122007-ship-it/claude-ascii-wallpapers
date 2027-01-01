@@ -2,11 +2,13 @@
 //! `cargo run --release --example preview -- <scene> [seconds] [seed] > scene.svg`
 
 macro_rules! draw {
-    ($scene:ident, $seconds:expr, $seed:expr) => {{
+    ($scene:ident, $seconds:expr, $seed:expr) => { draw!($scene, $seconds, $seed, ($seconds * 20.) as usize + 1) };
+    // In so many steps. One is enough if a scene only goes by its clock.
+    ($scene:ident, $seconds:expr, $seed:expr, $steps:expr) => {{
         use claude_ascii::$scene::{Art, COLORS};
         let mut art = Art::new(1920, 1080, 48, $seed);
-        for _ in 0..=($seconds * 20.) as usize {
-            art.step(0.05);
+        for _ in 0..$steps {
+            art.step(($seconds + 0.05) / $steps as f32);
         }
         svg(&art.cells, art.cols, art.cw, art.ch, &COLORS);
     }};
@@ -49,13 +51,14 @@ fn main() {
         Some("observatory") => draw!(observatory, seconds, seed),
         Some("island") => draw!(island, seconds, seed),
         Some("house") => draw!(house, seconds, seed),
-        Some("aurora") => draw!(aurora, seconds, seed),
+        Some("aurora") => draw!(aurora, seconds, seed, 1),
+        Some("clouds") => draw!(clouds, seconds, seed, 1),
         Some("library") => draw!(library, seconds, seed),
         Some("lighthouse") => draw!(lighthouse, seconds, seed),
         Some("limbus") => draw!(limbus, seconds, seed),
         Some("planet") => draw!(planet, seconds, seed),
         _ => {
-            eprintln!("which scene? spark, bonsai, circuit, fishing, blackhole, library, whale, city, railway, observatory, island, house, aurora, lighthouse, limbus or planet");
+            eprintln!("which scene? spark, bonsai, circuit, fishing, blackhole, library, whale, city, railway, observatory, island, house, aurora, clouds, lighthouse, limbus or planet");
             std::process::exit(2);
         }
     }

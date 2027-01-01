@@ -128,6 +128,18 @@ pub fn put(cells: &mut [u16], cols: usize, text: &[u8], x: i32, y: i32, color: u
     }
 }
 
+/// Writes the first `n` characters of what somebody says, on a dark ground, so that it can be read over anything.
+/// `x` is where it starts. It's moved if it would leave the display.
+pub fn say(cells: &mut [u16], cols: usize, text: &str, n: usize, x: i32, y: i32, color: u16) {
+    let (blank, len) = ([b' '; 64], text.len() as i32);
+    let x = x.clamp(1, (cols as i32 - len - 1).max(1));
+    for row in -1..=1 {
+        let less = i32::from(row != 0);
+        put(cells, cols, &blank[..(len + 4 - 2 * less) as usize], x - 2 + less, y + row, 0);
+    }
+    put(cells, cols, &text.as_bytes()[..n], x, y, color);
+}
+
 /// Clawd, 18 cells wide and 5 high with its feet. `step` is None when it stands still.
 pub fn clawd(cells: &mut [u16], cols: usize, x: i32, y: i32, step: Option<usize>, blink: bool, colors: (u16, u16)) {
     let legs = LEGS[step.map_or(0, |s| 1 + s % 2)];
