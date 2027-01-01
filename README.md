@@ -1,6 +1,6 @@
 # Claude ASCII wallpapers
 
-Eleven live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
+Twelve live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
 plain GDI: no browser, no video, no GPU code. Each one takes about 3 MB of memory.
 
 They run in [frame-rust](https://github.com/aliumutidiz/frame-rust), which puts them behind the
@@ -13,7 +13,7 @@ desktop icons.
 | ![A lighthouse in fog](wallpapers/lighthouse/preview.png) **Clawd's Lighthouse**: the fog is made of words, and you can only read them where the light falls. Each turn shows others. | ![A burning clock over a street](wallpapers/limbus/preview.png) **Turn Back the Clock**: Limbus Company fan art. Dante's clock shows your time, with a flame for each Sinner. When one goes out, the clock turns back. |
 | ![A circuit board with a lamp](wallpapers/circuit/preview.png) **Small Signal**: a circuit at work. The diode halves the wave, the op-amp makes it bigger, the transistor lights the spark. Live graphs show each part at work, and Clawd explains. | ![A shaft of bookshelves around a bright spark](wallpapers/library/preview.png) **The Infinite Library**: shelves, balconies and bridges without end, lit by the spark. Clawd rolls past on a ladder and takes out a book now and then. |
 | ![A black hole with a ring of glowing words](wallpapers/blackhole/preview.png) **Black Hole**: a ring of text bent by real gravity. Things like "one more tab" fall in and are torn apart, the spark passes behind and becomes an arc, and Clawd keeps a safe distance. | ![A large blue whale behind a small submarine](wallpapers/whale/preview.png) **Clawd and the Whale**: Claude meets DeepSeek, as fan art. The whale comes out of the dark, thinks aloud, says one short thing and swims past. Clawd answers. |
-| ![A city at night with code in its windows](wallpapers/city/preview.png) **Codebase City**: every building is a file. Clawd gets a prompt in Claude Code, helpers hop over the roofs to the bug, and when the tests pass the city turns green. | |
+| ![A city at night with code in its windows](wallpapers/city/preview.png) **Codebase City**: every building is a file. Clawd gets a prompt in Claude Code, helpers hop over the roofs to the bug, and when the tests pass the city turns green. | ![A train with a bright spark for a lamp waits at a signal at night](wallpapers/railway/preview.png) **The Merge Line**: the tracks are a git graph, and a pull request is a train at a signal: open is green, merged is purple, closed is red. Forks come over the bridge, and Clawd works the levers from Claude Code. |
 
 ## Install
 
@@ -45,7 +45,7 @@ On a 1366x768 display, that took 2 to 6% of one core of a Ryzen 7 250 while movi
 | File | What's in it |
 |---|---|
 | `src/art.rs` | Spark, and what the scenes share |
-| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs`, `src/lighthouse.rs`, `src/limbus.rs`, `src/circuit.rs`, `src/library.rs`, `src/blackhole.rs`, `src/whale.rs`, `src/city.rs` | The other scenes; words and colours are at the top of each |
+| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs`, `src/lighthouse.rs`, `src/limbus.rs`, `src/circuit.rs`, `src/library.rs`, `src/blackhole.rs`, `src/whale.rs`, `src/city.rs`, `src/railway.rs` | The other scenes; words and colours are at the top of each |
 | `src/pace.rs` | When it moves, and how fast |
 | `src/main.rs` | The window and the drawing |
 
