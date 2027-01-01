@@ -4,9 +4,7 @@
 //! display and only what is behind it shifts, as when you move your head before a window. So as long as we don't move,
 //! each ray is traced once (`spots`) and only the light is new.
 
-use std::f32::consts::FRAC_PI_2;
-
-use crate::art::{self, BODY, Rng, V, along, cell, cloud, dot, glow, hash, noise, put, smooth, spark, unit};
+use crate::art::{self, BODY, Rng, Thing, V, along, cell, cloud, dot, enter, glow, hash, meet, noise, put, smooth, spark, turn, unit};
 
 /// 0xRRGGBB: night, seven hues in five steps, the whale's blue in seven, and clay to cream.
 pub const COLORS: [u32; 47] = [
@@ -70,16 +68,7 @@ const WATER: u8 = 15;
 const SURFACE: u8 = 16;
 const PIPE: u8 = 17;
 
-#[derive(Clone, Copy, PartialEq)]
-enum Shape {
-    Box,
-    Ball,
-    Tube,
-}
-use Shape::{Ball, Box as Block, Tube};
-
-/// A thing: its shape, which fills a box given as x, y and z from and to, its hue, how light it is, and what's on it.
-type Thing = (Shape, [f32; 6], u16, f32, u8);
+use art::Shape::{Ball, Box as Block, Tube};
 
 struct Room {
     low: V,
@@ -484,60 +473,6 @@ pub struct Art {
     tick: i64,
 }
 
-fn turn(p: V, a: f32) -> V {
-    let (sin, cos) = a.sin_cos();
-    [p[0] * cos + p[2] * sin, p[1], p[2] * cos - p[0] * sin]
-}
-
-/// Where a ray goes into a thing, and the way out of its surface there.
-fn enter(shape: Shape, b: &[f32; 6], o: V, d: V) -> Option<(f32, V)> {
-    let inv = d.map(|c| 1. / if c.abs() < 1e-6 { 1e-6 } else { c });
-    let (mut near, mut out, mut side) = (f32::MIN, f32::MAX, 0);
-    for k in 0..3 {
-        let (p, q) = ((b[2 * k] - o[k]) * inv[k], (b[2 * k + 1] - o[k]) * inv[k]);
-        if p.min(q) > near {
-            (near, side) = (p.min(q), k);
-        }
-        out = out.min(p.max(q));
-    }
-    if near >= out || out <= 0. {
-        return None;
-    }
-    let mut normal = [0.; 3];
-    normal[side] = -d[side].signum();
-    if shape == Block {
-        return (near > 0.).then_some((near, normal));
-    }
-    let half: V = std::array::from_fn(|k| (b[2 * k + 1] - b[2 * k]) / 2.);
-    let (mut p, mut v): (V, V) = (std::array::from_fn(|k| (o[k] - b[2 * k] - half[k]) / half[k]), std::array::from_fn(|k| d[k] / half[k]));
-    if shape == Tube {
-        // First its flat ends.
-        if side == 1 && near > 0. && (p[0] + v[0] * near).hypot(p[2] + v[2] * near) < 1. {
-            return Some((near, normal));
-        }
-        (p[1], v[1]) = (0., 0.);
-    }
-    let (a, c, e) = (dot(v, v), dot(p, v), dot(p, p) - 1.);
-    let root = c * c - a * e;
-    if root <= 0. {
-        return None;
-    }
-    let t = (-c - root.sqrt()) / a;
-    let at = along(p, v, t);
-    (t > 0. && t >= near - 1e-3 && t <= out + 1e-3).then(|| (t, unit(std::array::from_fn(|k| at[k] / half[k]))))
-}
-
-/// The first thing on a ray.
-fn meet<'a>(things: impl Iterator<Item = &'a Thing>, o: V, d: V) -> Option<(f32, V, &'a Thing)> {
-    let mut best: Option<(f32, V, &Thing)> = None;
-    for thing in things {
-        if let Some((t, normal)) = enter(thing.0, &thing.1, o, d) && best.as_ref().is_none_or(|b| t < b.0) {
-            best = Some((t, normal, thing));
-        }
-    }
-    best
-}
-
 /// What is painted on a surface: its hue, and how light it is there.
 fn paint(skin: u8, hue: u16, tone: f32, p: V, n: V) -> (u16, f32) {
     // Across and along the surface.
@@ -853,19 +788,7 @@ impl Art {
         let mut all = Vec::new();
         let mut add = |who: Who, room: usize, at: V, yaw: f32, arms: (f32, f32), step: Option<f32>, asleep: bool, more: &[Thing]| {
             let blink = asleep || (self.clock + who as i64 as f64 * 1.7) % 4.3 < 0.17;
-            let mut parts = vec![
-                (Block, [-3.5, 3.5, 1.1, 5.4, -1.9, 1.9], CLAY, 1., PLAIN),
-                (Block, [-4.7, -3.5, 2.3 + arms.0, 3.5 + arms.0, -0.9, 0.9], CLAY, 1., PLAIN),
-                (Block, [3.5, 4.7, 2.3 + arms.1, 3.5 + arms.1, -0.9, 0.9], CLAY, 1., PLAIN),
-            ];
-            for (i, x) in [-2.9, -1.5, 0.7, 2.1].into_iter().enumerate() {
-                let up = step.map_or(0., |s| 0.5 * (s + i as f32 * FRAC_PI_2 * 2.).sin().max(0.));
-                parts.push((Block, [x, x + 0.8, up, 1.2, -0.8, 0.8], CLAY, 1., PLAIN));
-            }
-            for x in [-2.5, 1.4] {
-                let (low, high) = if blink { (3.7, 4.) } else { (3.2, 4.5) };
-                parts.push((Block, [x, x + 1.1, low, high, -2.1, -1.8], 0, 0., PLAIN));
-            }
+            let mut parts = art::crab(CLAY, arms, step, blink);
             parts.extend_from_slice(more);
             for part in &mut parts {
                 part.1 = part.1.map(|c| c * 1.15);
@@ -1347,8 +1270,8 @@ fn spine(u: f32, beat: f32) -> f32 {
     3.6 * u.powi(3) + 1.3 * u * u * (beat - 2.6 * u).sin()
 }
 
-/// How far a place is at least from the whale, whose head is towards x.
-fn body(p: V, beat: f32) -> f32 {
+/// How far a place is at least from the whale, whose head is towards x. It's 27 long.
+pub fn body(p: V, beat: f32) -> f32 {
     let u = (14. - p[0]) / 27.;
     let v = u.clamp(0.015, 1.);
     let girth = 5. * if v < 0.34 { (1. - ((0.34 - v) / 0.34).powi(2)).sqrt() } else { (1. - ((v - 0.34) / 0.66).powf(1.5)) * 0.9 + 0.1 };

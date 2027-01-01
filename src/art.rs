@@ -394,6 +394,90 @@ pub fn glow(d2: f32, size: f32) -> f32 {
     (-d2 / (size * size)).exp()
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Shape {
+    Box,
+    Ball,
+    Tube,
+}
+
+/// A thing: its shape, which fills a box given as x, y and z from and to, its hue, how light it is, and what's on it.
+pub type Thing = (Shape, [f32; 6], u16, f32, u8);
+
+/// Turns a place around the upright axis.
+pub fn turn(p: V, a: f32) -> V {
+    let (sin, cos) = a.sin_cos();
+    [p[0] * cos + p[2] * sin, p[1], p[2] * cos - p[0] * sin]
+}
+
+/// Where a ray goes into a thing, and the way out of its surface there.
+pub fn enter(shape: Shape, b: &[f32; 6], o: V, d: V) -> Option<(f32, V)> {
+    let inv = d.map(|c| 1. / if c.abs() < 1e-6 { 1e-6 } else { c });
+    let (mut near, mut out, mut side) = (f32::MIN, f32::MAX, 0);
+    for k in 0..3 {
+        let (p, q) = ((b[2 * k] - o[k]) * inv[k], (b[2 * k + 1] - o[k]) * inv[k]);
+        if p.min(q) > near {
+            (near, side) = (p.min(q), k);
+        }
+        out = out.min(p.max(q));
+    }
+    if near >= out || out <= 0. {
+        return None;
+    }
+    let mut normal = [0.; 3];
+    normal[side] = -d[side].signum();
+    if shape == Shape::Box {
+        return (near > 0.).then_some((near, normal));
+    }
+    let half: V = std::array::from_fn(|k| (b[2 * k + 1] - b[2 * k]) / 2.);
+    let (mut p, mut v): (V, V) = (std::array::from_fn(|k| (o[k] - b[2 * k] - half[k]) / half[k]), std::array::from_fn(|k| d[k] / half[k]));
+    if shape == Shape::Tube {
+        // First its flat ends.
+        if side == 1 && near > 0. && (p[0] + v[0] * near).hypot(p[2] + v[2] * near) < 1. {
+            return Some((near, normal));
+        }
+        (p[1], v[1]) = (0., 0.);
+    }
+    let (a, c, e) = (dot(v, v), dot(p, v), dot(p, p) - 1.);
+    let root = c * c - a * e;
+    if root <= 0. {
+        return None;
+    }
+    let t = (-c - root.sqrt()) / a;
+    let at = along(p, v, t);
+    (t > 0. && t >= near - 1e-3 && t <= out + 1e-3).then(|| (t, unit(std::array::from_fn(|k| at[k] / half[k]))))
+}
+
+/// The first thing on a ray.
+pub fn meet<'a>(things: impl Iterator<Item = &'a Thing>, o: V, d: V) -> Option<(f32, V, &'a Thing)> {
+    let mut best: Option<(f32, V, &Thing)> = None;
+    for thing in things {
+        if let Some((t, normal)) = enter(thing.0, &thing.1, o, d) && best.as_ref().is_none_or(|b| t < b.0) {
+            best = Some((t, normal, thing));
+        }
+    }
+    best
+}
+
+/// Clawd as boxes, nine wide, standing on y 0 and looking towards us (-z). `step` is None when it stands still.
+/// The colour of its eyes is 0.
+pub fn crab(color: u16, arms: (f32, f32), step: Option<f32>, blink: bool) -> Vec<Thing> {
+    let mut parts = vec![
+        (Shape::Box, [-3.5, 3.5, 1.1, 5.4, -1.9, 1.9], color, 1., 0),
+        (Shape::Box, [-4.7, -3.5, 2.3 + arms.0, 3.5 + arms.0, -0.9, 0.9], color, 1., 0),
+        (Shape::Box, [3.5, 4.7, 2.3 + arms.1, 3.5 + arms.1, -0.9, 0.9], color, 1., 0),
+    ];
+    for (i, x) in [-2.9, -1.5, 0.7, 2.1].into_iter().enumerate() {
+        let up = step.map_or(0., |s| 0.5 * (s + i as f32 * std::f32::consts::PI).sin().max(0.));
+        parts.push((Shape::Box, [x, x + 0.8, up, 1.2, -0.8, 0.8], color, 1., 0));
+    }
+    for x in [-2.5, 1.4] {
+        let (low, high) = if blink { (3.7, 4.) } else { (3.2, 4.5) };
+        parts.push((Shape::Box, [x, x + 1.1, low, high, -2.1, -1.8], 0, 0., 0));
+    }
+    parts
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

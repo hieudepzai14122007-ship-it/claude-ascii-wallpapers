@@ -1,5 +1,6 @@
 //! The scenes. Nothing in here knows about Windows, so they can be tested and previewed anywhere.
 pub mod art;
+pub mod aurora;
 pub mod blackhole;
 pub mod bonsai;
 pub mod circuit;

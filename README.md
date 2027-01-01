@@ -1,6 +1,6 @@
 # Claude ASCII wallpapers
 
-Fifteen live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
+Sixteen live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
 plain GDI: no browser, no video, no GPU code. Each one takes about 3 MB of memory.
 
 They run in [frame-rust](https://github.com/aliumutidiz/frame-rust), which puts them behind the
@@ -15,7 +15,7 @@ desktop icons.
 | ![A black hole with a ring of glowing words](wallpapers/blackhole/preview.png) **Black Hole**: a ring of text bent by real gravity. Things like "one more tab" fall in and are torn apart, the spark passes behind and becomes an arc, and Clawd keeps a safe distance. | ![A large blue whale behind a small submarine](wallpapers/whale/preview.png) **Clawd and the Whale**: Claude meets DeepSeek, as fan art. The whale comes out of the dark, thinks aloud, says one short thing and swims past. Clawd answers. |
 | ![A city at night with code in its windows](wallpapers/city/preview.png) **Codebase City**: every building is a file. Clawd gets a prompt in Claude Code, helpers hop over the roofs to the bug, and when the tests pass the city turns green. | ![A train with a bright spark for a lamp waits at a signal at night](wallpapers/railway/preview.png) **The Merge Line**: the tracks are a git graph, and a pull request is a train at a signal: open is green, merged is purple, closed is red. Forks come over the bridge, and Clawd works the levers from Claude Code. |
 | ![Inside a dome with a large telescope, under an open roof](wallpapers/observatory/preview.png) **Clawd's Observatory**: inside the dome. It turns, and what the telescope finds next fills the open roof and lights the room: a nebula, two galaxies that meet, the Moon, a bug on the lens, or somebody who looks back. | ![An island of blocks with a house, a blossom tree and a mill, under a spark that is its sun](wallpapers/island/preview.png) **The Floating Island**: a solid little world that turns, with its own sun and moon. Clawd walks around on it, and not everything is on the side you see first. |
-| ![A house in the rain with its front wall open, a crab-like creature in each room and a blue whale in the cellar](wallpapers/house/preview.png) **The Cutaway House**: a dollhouse in the rain. One Clawd cooks, one debugs, one sleeps, and DeepSeek's whale has the cellar, which is under water. They talk through a pipe. | |
+| ![A house in the rain with its front wall open, a crab-like creature in each room and a blue whale in the cellar](wallpapers/house/preview.png) **The Cutaway House**: a dollhouse in the rain. One Clawd cooks, one debugs, one sleeps, and DeepSeek's whale has the cellar, which is under water. They talk through a pipe. | ![Northern lights over snowy mountains, mirrored in a lake with a whale, and a crab-like creature on a pier](wallpapers/aurora/preview.png) **Aurora Lake**: the quiet one. The northern lights fold and change colour, and the lake mirrors them. Clawd sits on the pier with a lamp. Nobody says a word. |
 
 ## Install
 
@@ -47,7 +47,7 @@ On a 1366x768 display, that took 2 to 6% of one core of a Ryzen 7 250 while movi
 | File | What's in it |
 |---|---|
 | `src/art.rs` | Spark, and what the scenes share |
-| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs`, `src/lighthouse.rs`, `src/limbus.rs`, `src/circuit.rs`, `src/library.rs`, `src/blackhole.rs`, `src/whale.rs`, `src/city.rs`, `src/railway.rs`, `src/observatory.rs`, `src/island.rs`, `src/house.rs` | The other scenes; words and colours are at the top of each |
+| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs`, `src/lighthouse.rs`, `src/limbus.rs`, `src/circuit.rs`, `src/library.rs`, `src/blackhole.rs`, `src/whale.rs`, `src/city.rs`, `src/railway.rs`, `src/observatory.rs`, `src/island.rs`, `src/house.rs`, `src/aurora.rs` | The other scenes; words and colours are at the top of each |
 | `src/pace.rs` | When it moves, and how fast |
 | `src/main.rs` | The window and the drawing |
 
