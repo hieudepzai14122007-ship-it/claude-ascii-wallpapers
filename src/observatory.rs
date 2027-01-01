@@ -1,6 +1,7 @@
-//! Clawd's Observatory: a dome on a mountain over the clouds, open on our side, with Clawd at the telescope.
-//! The round picture is what it sees: a nebula, two galaxies that meet, the Moon, a bug on the lens. For each
-//! the dome turns, the picture runs past, gets sharp, and Clawd has a word or two to say.
+//! Clawd's Observatory, from the inside: a dark dome with an open roof, and a large telescope that runs from
+//! close by into the distance. What it finds fills the opening, shines into the room and is mirrored in the
+//! floor. For each new thing the dome turns: the wall runs past, and so do the stars. Our view stands still, so
+//! what each cell sees, and the light on it, is worked out once. x is to the right, y up, z ahead.
 
 use crate::art::{self, BODY, Rng, cell, clawd, put, spark};
 
@@ -37,7 +38,7 @@ use What::*;
 /// What it is, how far away, and what Clawd says at first and later. They come in this order.
 const VIEWS: [(What, [&str; 4]); 8] = [
     (Nebula, ["Eagle Nebula", "6,500 light years", "They make stars in there.", "No rush. A few million years."]),
-    (Bug, ["unknown object", "very close", "It's enormous. It has six legs.", "Oh. It's on the lens."]),
+    (Bug, ["unknown object", "distance unknown", "It's enormous. It has six legs.", "Oh. It's on the lens."]),
     (Galaxies, ["two galaxies", "290 million light years", "They're saying hello.", "It takes them half a billion years."]),
     (Moon, ["the Moon", "1.3 light seconds", "A classic.", "Somebody left a light on."]),
     (Comet, ["a comet", "4 light minutes", "It was here 76 years ago, too.", "I'll keep the kettle warm."]),
@@ -53,10 +54,47 @@ const SECOND: f32 = 32.;
 const NEXT: f32 = 52.;
 const TICKS: f64 = 8.;
 
-/// How big the dome is, in rows for each row there is, half of how wide its opening is, and where the floor is.
-const DOME: f32 = 0.315;
-const OPEN: f32 = 0.57;
-const FLOOR: f32 = -0.42;
+type V = [f32; 3];
+
+/// Our eyes, how far we look up (radians), and how much we see.
+const EYE: V = [0., 2.5, -6.2];
+const UP: f32 = 0.17;
+const ZOOM: f32 = 0.75;
+/// The dome: how wide it is, where it sits on its wall, half of its opening, and where that begins.
+const ROUND: f32 = 10.;
+const WALL: f32 = 3.4;
+const OPEN: f32 = 5.7;
+const SILL: f32 = 4.9;
+/// Where the telescope looks (radians up), and how much of the sky it sees.
+const AIM: f32 = 0.455;
+const SIGHT: f32 = 0.36;
+/// The picture goes on a little past its edge.
+const PAST: f32 = 1.35;
+/// The eyepiece, the platform Clawd stands on, and the small sun of the model of the planets.
+const EYEPIECE: V = [3.15, 2.05, -2.3];
+const STAND: [V; 2] = [[1.95, 0., -2.9], [3.35, 1.65, -1.9]];
+const SUN: V = [-3.4, 1.15, -0.2];
+
+/// The telescope in pieces along its way: from, to, how thick, and if it's brass.
+const TUBES: [(f32, f32, f32, bool); 8] = [
+    (0., 0.5, 0.11, true),
+    (0.45, 1.8, 0.27, false),
+    (1.1, 1.3, 0.33, true),
+    (1.75, 8.6, 0.6, false),
+    (1.75, 2.05, 0.69, true),
+    (4.6, 5.1, 0.72, true),
+    (6.9, 7.05, 0.66, true),
+    (8.2, 8.6, 0.74, true),
+];
+/// Boxes: two corners, and if it's brass.
+const BOXES: [(V, V, bool); 5] = [
+    (STAND[0], STAND[1], false),
+    ([1.55, 0., -2.9], [1.95, 1.1, -1.9], false),
+    ([1.15, 0., -2.9], [1.55, 0.55, -1.9], false),
+    // The pier of the telescope and its arm.
+    ([2.5, 0., 1.5], [3.9, 0.5, 2.9], true),
+    ([2.75, 0.5, 1.75], [3.65, 3.5, 2.65], false),
+];
 
 /// A star of a galaxy that goes around one of two centres.
 #[derive(Clone, Copy)]
@@ -66,19 +104,54 @@ struct Mote {
     color: u16,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    /// Through the opening. `u` and `v` are a place in the picture.
+    Sky,
+    /// `u` and `v` are the place in the picture that is mirrored in it, or 9.
+    Floor,
+    /// It turns: `u` is an angle, `v` a height.
+    Wall,
+    Dome,
+    Plain,
+}
+
+/// What one cell sees.
+#[derive(Clone, Copy)]
+struct Spot {
+    kind: Kind,
+    far: f32,
+    u: f32,
+    v: f32,
+    /// How light the thing itself is, and the light of the lamp and of the opening that falls on it.
+    tone: f32,
+    warm: f32,
+    cool: f32,
+    /// A character and a colour of its own, if not 0.
+    char: u8,
+    own: u16,
+}
+
+struct Hit {
+    far: f32,
+    normal: V,
+    tone: f32,
+    own: u16,
+    kind: Kind,
+    u: f32,
+    v: f32,
+}
+
 pub struct Art {
     pub cw: i32,
     pub ch: i32,
     pub cols: usize,
     pub rows: usize,
     pub cells: Vec<u16>,
-    /// Stars, as places around the pole of the sky, with a character and a colour.
-    stars: Vec<(f32, f32, u8, u16)>,
-    /// The mountain and the ones far away; 0 is sky.
-    land: Vec<u16>,
-    /// The round picture: a light from 0 to 1 and a colour for each cell of its square.
+    spots: Vec<Spot>,
+    /// The picture: a light from 0 to 1 and a colour for each cell of its square.
     lens: Vec<(f32, u16)>,
-    /// How many rows it goes from its middle.
+    /// How many rows it is from the middle of the picture to its edge.
     reach: i32,
     craters: Vec<[f32; 3]>,
     motes: Vec<Mote>,
@@ -86,12 +159,27 @@ pub struct Art {
     view: usize,
     /// Seconds since the dome began to turn.
     at: f32,
-    /// Where the dome looks, before and now.
+    /// How far the wall had turned before, and has to now.
     turn: [f32; 2],
-    rise: [f32; 2],
+    /// How much light the picture gives, and its colour.
+    glow: f32,
+    tint: u16,
     clock: f64,
     tick: i64,
     rng: Rng,
+}
+
+fn dot(a: V, b: V) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn along(o: V, d: V, t: f32) -> V {
+    std::array::from_fn(|k| o[k] + d[k] * t)
+}
+
+fn unit(a: V) -> V {
+    let long = dot(a, a).sqrt().max(1e-6);
+    a.map(|c| c / long)
 }
 
 /// A fixed random number from 0 to 1 for a place.
@@ -124,39 +212,80 @@ fn glow(d2: f32, size: f32) -> f32 {
     (-d2 / (size * size)).exp()
 }
 
+/// The way the telescope looks.
+fn aim() -> V {
+    [0., AIM.sin(), AIM.cos()]
+}
+
+/// Where the sky in a direction is in the picture.
+fn sight(d: V) -> (f32, f32) {
+    let ahead = dot(d, aim()).max(1e-3);
+    (d[0] / ahead / SIGHT, (d[1] * AIM.cos() - d[2] * AIM.sin()) / ahead / SIGHT)
+}
+
+/// The telescope and all that stands on the floor: what a ray meets first.
+fn meet(o: V, d: V) -> Option<Hit> {
+    let mut best: Option<Hit> = None;
+    let mut keep = |far: f32, normal: V, tone: f32, own: u16, kind: Kind, u: f32, v: f32| {
+        if far > 0.02 && best.as_ref().is_none_or(|b| far < b.far) {
+            best = Some(Hit { far, normal, tone, own, kind, u, v });
+        }
+    };
+    let axis = aim();
+    // A small one to find things with rides on the large one.
+    let finder = [(2.3, 5.4, 0.13, false), (5.1, 5.4, 0.18, true), (2.3, 2.5, 0.17, true)];
+    let small = [EYEPIECE[0] - 0.55, EYEPIECE[1] + 0.66, EYEPIECE[2] - 0.3];
+    for (base, &(a, b, r, brass)) in TUBES.iter().map(|t| (EYEPIECE, t)).chain(finder.iter().map(|t| (small, t))) {
+        let from: V = std::array::from_fn(|k| o[k] - base[k]);
+        let (fa, da) = (dot(from, axis), dot(d, axis));
+        let (p, q): (V, V) = (std::array::from_fn(|k| from[k] - axis[k] * fa), std::array::from_fn(|k| d[k] - axis[k] * da));
+        let (qa, qb, qc) = (dot(q, q), dot(p, q), dot(p, p) - r * r);
+        let (tone, own) = if brass { (1.1, GOLD) } else { (1., CLAY) };
+        let disc = qb * qb - qa * qc;
+        if disc > 0. && qa > 1e-9 {
+            let t = (-qb - disc.sqrt()) / qa;
+            if (a..b).contains(&(fa + da * t)) {
+                keep(t, unit(along(p, q, t)), tone, own, Kind::Plain, 0., 0.);
+            }
+        }
+        // Its end, towards us.
+        if da.abs() > 1e-6 {
+            let t = (a - fa) / da;
+            let c = along(p, q, t);
+            if dot(c, c) < r * r {
+                keep(t, axis.map(|c| -c), if dot(c, c) > r * r * 0.7 { 2.6 } else { 1.2 }, own, Kind::Plain, 0., 0.);
+            }
+        }
+    }
+    for &(low, high, brass) in &BOXES {
+        let (mut near, mut out, mut side) = (f32::MIN, f32::MAX, 0);
+        for k in 0..3 {
+            let dk = if d[k].abs() < 1e-6 { 1e-6 } else { d[k] };
+            let (a, b) = ((low[k] - o[k]) / dk, (high[k] - o[k]) / dk);
+            if a.min(b) > near {
+                (near, side) = (a.min(b), k);
+            }
+            out = out.min(a.max(b));
+        }
+        if near < out {
+            let mut normal = [0.; 3];
+            normal[side] = -d[side].signum();
+            let p = along(o, d, near);
+            // Its edges are lighter.
+            let edge = (0..3).filter(|&k| k != side).any(|k| (p[k] - low[k]).min(high[k] - p[k]) < near * 0.011);
+            keep(near, normal, if edge { 1.2 } else { 0.28 }, if brass { GOLD } else { 0 }, Kind::Plain, 0., 0.);
+        }
+    }
+    best
+}
+
 impl Art {
     pub fn new(width: i32, height: i32, _bar: i32, seed: u64) -> Self {
         let (cw, ch, cols, rows) = art::grid(width, height);
         let mut rng = Rng(seed | 1);
-        let mut stars = Vec::new();
-        for i in 0..3_600 {
-            // Most of them are in the band of the Milky Way.
-            let band = i > 420;
-            let (a, r) = if band {
-                let along = rng.next() * 5.2 - 2.6;
-                let off = (rng.next() + rng.next() + rng.next() - 1.5) * 0.42;
-                // A dark lane runs through it.
-                if noise(along * 4., off * 9. + 7.) + 0.9 * glow(off * off, 0.05) > 0.85 {
-                    continue;
-                }
-                let (x, y) = (along, 0.62 + off + 0.12 * (along * 2.).sin());
-                (y.atan2(x), x.hypot(y))
-            } else {
-                (rng.next() * std::f32::consts::TAU, 2.6 * rng.next().sqrt())
-            };
-            let own = rng.next();
-            let (char, color) = if band {
-                (if own > 0.7 { b':' } else { b'.' }, if own > 0.9 { VIOLET + 1 } else if own > 0.84 { WARM + 2 } else if own > 0.3 { GREY + 1 } else { GREY })
-            } else if own > 0.96 {
-                (b'*', CREAM)
-            } else if own > 0.85 {
-                (b'+', if own > 0.9 { PEACH } else { GREY + 2 })
-            } else {
-                (b'.', if own > 0.4 { GREY + 2 } else { GREY + 1 })
-            };
-            stars.push((a, r, char, color));
-        }
-        let reach = (rows as f32 * 0.36) as i32;
+        // A little finer than the screen, as the picture gets larger towards the top.
+        let reach = ((SIGHT * ZOOM * 1.25 * rows as f32) as i32).max(2);
+        let far = (reach as f32 * PAST) as i32;
         let craters = (0..26).map(|_| [rng.next() * 2. - 1.1, rng.next() * 2. - 1., 0.07 + 0.13 * rng.next().powi(2)]).collect();
         let view = (rng.next() * VIEWS.len() as f32) as usize;
         let mut art = Self {
@@ -165,22 +294,27 @@ impl Art {
             cols,
             rows,
             cells: vec![0; cols * rows],
-            stars,
-            land: vec![0; cols * rows],
-            lens: vec![(0., GREY); ((reach * 4 + 1) * (reach * 2 + 1)) as usize],
+            spots: Vec::with_capacity(cols * rows),
+            lens: vec![(0., GREY); ((far * 4 + 1) * (far * 2 + 1)) as usize],
             reach,
             craters,
             motes: Vec::new(),
             hearts: [[[0.; 3]; 2]; 2],
             view,
             at: TURNED - 2.,
-            turn: [0.2, 0.34],
-            rise: [0.9, 0.8],
+            turn: [0., 0.9],
+            glow: 0.,
+            tint: GREY,
             clock: 0.,
             tick: -1,
             rng,
         };
-        art.build();
+        for row in 0..rows as i32 {
+            for col in 0..cols as i32 {
+                let spot = art.trace(col, row);
+                art.spots.push(spot);
+            }
+        }
         art.galaxies();
         art
     }
@@ -192,8 +326,9 @@ impl Art {
         if self.at >= NEXT {
             self.at = 0.;
             self.view = (self.view + 1) % VIEWS.len();
-            self.turn = [self.turn[1], 0.14 + 0.34 * self.rng.next()];
-            self.rise = [self.rise[1], 0.72 + 0.28 * self.rng.next()];
+            let way = if self.rng.next() > 0.5 { 1. } else { -1. };
+            let from = self.turn[1] % std::f32::consts::TAU;
+            self.turn = [from, from + way * (0.9 + 0.9 * self.rng.next())];
             self.galaxies();
         }
         let tick = (self.clock * TICKS) as i64;
@@ -206,13 +341,14 @@ impl Art {
         if VIEWS[self.view].0 == Galaxies && self.at > TURNED {
             self.pull(passed);
         }
-        self.sky();
-        self.clouds();
-        self.dome();
-        self.inside();
         self.look();
-        self.glass();
-        self.words();
+        self.shine();
+        self.sky();
+        self.room();
+        self.planets();
+        self.dust();
+        self.keeper();
+        self.board();
     }
 
     /// The angle something turning at `speed` has reached. Kept small, so it stays exact for weeks.
@@ -220,269 +356,425 @@ impl Art {
         (self.clock * speed % std::f64::consts::TAU) as f32
     }
 
-    fn dot(&mut self, char: u8, x: i32, y: i32, color: u16) {
-        put(&mut self.cells, self.cols, &[char], x, y, color);
+    /// Cells to one length at a distance of one, across and down.
+    fn scale(&self) -> (f32, f32) {
+        let high = ZOOM * self.rows as f32;
+        (high * self.ch as f32 / self.cw as f32, high)
     }
 
-    /// The middle of the dome and how many rows it goes up.
-    fn middle(&self) -> (f32, f32, f32) {
-        let rows = self.rows as f32;
-        (self.cols as f32 * 0.215, rows * 0.7, rows * DOME)
+    /// The cell where a point is seen, and how far away it is.
+    fn seen(&self, p: V) -> (f32, f32, f32) {
+        let (wide, high) = self.scale();
+        let (y, z) = (p[1] - EYE[1], p[2] - EYE[2]);
+        let (up, ahead) = (y * UP.cos() - z * UP.sin(), (z * UP.cos() + y * UP.sin()).max(0.1));
+        (self.cols as f32 * 0.5 + (p[0] - EYE[0]) / ahead * wide, self.rows as f32 * 0.5 - up / ahead * high, ahead)
     }
 
-    /// The row Clawd stands on.
-    fn floor(&self) -> i32 {
-        let (_, cy, r) = self.middle();
-        (cy - FLOOR * r) as i32
-    }
-
-    /// The mountain under the dome, and others that look out of the clouds.
-    fn build(&mut self) {
-        let (cols, rows, floor) = (self.cols as i32, self.rows as i32, self.floor());
-        let (cx, _, r) = self.middle();
-        for x in 0..cols {
-            let wide = x as f32 / self.rows as f32;
-            let peak = |k: f32, high: f32| rows as f32 * (0.9 - high * (1. - 2. * (noise(wide * k + 3.3, k) - 0.5).abs()).powi(2) - 0.02 * noise(wide * 14., k));
-            let (back, front) = (peak(1.7, 0.3), peak(2.9, 0.2));
-            // Flat under the dome, then it falls off to the right.
-            let past = (x as f32 - cx - r * 2.35).max(0.) / rows as f32;
-            let ground = floor as f32 + 1. + rows as f32 * (past * 0.34 + past * past * 0.5) + 2.5 * (noise(x as f32 * 0.13, 1.) - 0.3) * (past * 6.).min(1.);
-            for y in 0..rows {
-                let at = (y * cols + x) as usize;
-                let grain = hash(at as i64, 2);
-                let fy = y as f32;
-                self.land[at] = if fy >= ground {
-                    // The light from the opening falls on the rock to the right of it.
-                    let (dx, dy) = ((x as f32 - cx - r * 1.1) / r / 1.7, (fy - ground) / 9.);
-                    let light = 1.1 * glow(dx * dx + dy * dy, 0.8) + 0.5 * (noise(x as f32 * 0.16, fy * 0.5) - 0.5);
-                    if fy < ground + 1. {
-                        cell(if light > 0.5 { b'=' } else { b'-' }, if light > 0.6 { WARM + 2 } else if light > 0.25 { WARM + 1 } else { GREY + 1 })
-                    } else if light > 0.3 + 0.4 * grain {
-                        cell(if light > 0.8 { b'+' } else { b':' }, WARM + u16::from(light > 0.55))
-                    } else {
-                        cell(if grain > 0.8 { b'^' } else if grain > 0.45 { b'.' } else { b' ' }, GREY)
-                    }
-                } else if fy >= front || fy >= back {
-                    let (top, near) = if fy >= front { (front, 1) } else { (back, 0) };
-                    // Snow on the sides that look to the left.
-                    let snow = noise(x as f32 * 0.2 + fy * 0.35, fy * 0.3) > 0.5 + 0.03 * (fy - top);
-                    if fy < top + 1. { cell(b'^', GREY + near) } else { cell(if snow { b':' } else if grain > 0.5 { b'.' } else { b' ' }, GREY) }
-                } else {
-                    0
-                };
+    /// What one cell sees, and the light on it.
+    fn trace(&self, col: i32, row: i32) -> Spot {
+        let (wide, high) = self.scale();
+        let (x, y) = ((col as f32 + 0.5 - self.cols as f32 * 0.5) / wide, (self.rows as f32 * 0.5 - row as f32 - 0.5) / high);
+        let d = [x, UP.sin() + y * UP.cos(), UP.cos() - y * UP.sin()];
+        let mut hit = meet(EYE, d);
+        let mut char = 0;
+        // The shell around us: the floor, the wall, the gallery on it, the dome.
+        let rod = |half: f32, t: f32| half.max(t / wide * 0.55);
+        let mut shell = |far: f32, normal: V, tone: f32, own: u16, kind: Kind, u: f32, v: f32, c: u8| {
+            if hit.as_ref().is_none_or(|h| far < h.far) {
+                hit = Some(Hit { far, normal, tone, own, kind, u, v });
+                char = c;
+            }
+        };
+        let a = d[0] * d[0] + d[2] * d[2];
+        let round = |r: f32| {
+            let b = EYE[0] * d[0] + EYE[2] * d[2];
+            (-b + (b * b - a * (EYE[0] * EYE[0] + EYE[2] * EYE[2] - r * r)).sqrt()) / a
+        };
+        // The gallery: a ledge, and a rail on thin posts.
+        let t = round(8.7);
+        let p = along(EYE, d, t);
+        let angle = p[0].atan2(p[2]);
+        if (WALL - 0.2..WALL + 0.12).contains(&p[1]) {
+            shell(t, [-p[0] / 8.7, 0., -p[2] / 8.7], 1.5, GOLD, Kind::Plain, 0., 0., b'=');
+        } else if (WALL + 0.12..WALL + 1.).contains(&p[1]) {
+            let post = (angle * 8.7 / 0.9).rem_euclid(1.) < rod(0.05, t) / 0.9 * 2.;
+            if p[1] > WALL + 1. - (t / high).max(0.08) {
+                shell(t, [0., 1., 0.], 1.5, GOLD, Kind::Plain, 0., 0., b'-');
+            } else if post {
+                shell(t, [-p[0] / 8.7, 0., -p[2] / 8.7], 1.1, GOLD, Kind::Plain, 0., 0., b'|');
             }
         }
-        // A few pines at the edge, as dark shapes.
-        for (k, high) in [(2.5, 7), (2.64, 5), (2.95, 8), (3.12, 5), (-2.2, 9), (-2.42, 6)] {
-            let x = (cx + r * k) as i32;
-            let Some(foot) = (0..rows).find(|&y| x >= 0 && x < cols && self.land[(y * cols + x) as usize] >> 7 != 0 && y >= floor) else { continue };
-            for dy in 0..high {
-                let half = dy * 2 / 3 + dy % 2;
-                for dx in -half..=half {
-                    let char = if dx == -half { b'/' } else if dx == half { b'\\' } else { b'*' };
-                    let lit = dx < 0 && k > 0. && hash(i64::from(dx * 31 + dy), i64::from(x)) > 0.4;
-                    put(&mut self.land, self.cols, &[if dy == 0 { b'^' } else { char }], x + dx, foot - high + 1 + dy, if lit { WARM + 1 } else { GREY + u16::from(dx < 0) });
-                }
+        if d[1] < 0. {
+            let t = -EYE[1] / d[1];
+            let p = along(EYE, d, t);
+            let r = p[0].hypot(p[2]);
+            if r < ROUND {
+                // Rings and rays are laid into it.
+                let ring = [2.2f32, 2.6, 5.6, 7.4].iter().any(|k| (r - k).abs() < 0.03 + t / high * 0.18);
+                let ray = (r > 2.6 && r < 5.6) && ((p[0].atan2(p[2]) / std::f32::consts::TAU * 16. + 0.5).rem_euclid(1.) - 0.5).abs() * r < 0.06 * (6. - r);
+                let check = ((p[0] / 1.1).floor() + (p[2] / 1.1).floor()).rem_euclid(2.);
+                let back = [d[0], -d[1], d[2]];
+                let (u, v) = if self.opens(p, back) { sight(back) } else { (9., 9.) };
+                shell(t, [0., 1., 0.], if ring || ray { 1. } else { 0.35 + 0.2 * check }, if ring || ray { GOLD } else { 0 }, Kind::Floor, u, v, 0);
             }
+        }
+        let t = round(ROUND);
+        let p = along(EYE, d, t);
+        if (0. ..WALL).contains(&p[1]) {
+            shell(t, [-p[0] / ROUND, 0., -p[2] / ROUND], 1., 0, Kind::Wall, p[0].atan2(p[2]), p[1], 0);
+        }
+        // The dome above, with ribs that meet at the top.
+        let o = [EYE[0], EYE[1] - WALL, EYE[2]];
+        let b = dot(o, d);
+        let dd = dot(d, d);
+        let t = (-b + (b * b - dd * (dot(o, o) - ROUND * ROUND)).sqrt()) / dd;
+        let p = along(EYE, d, t);
+        if p[1] >= WALL {
+            let n = [-p[0] / ROUND, -(p[1] - WALL) / ROUND, -p[2] / ROUND];
+            let open = p[2] > -2.5 && p[1] > SILL;
+            if open && p[0].abs() < OPEN {
+                let (u, v) = sight(d);
+                shell(t, n, 1., 0, Kind::Sky, u, v, 0);
+            } else if open && p[0].abs() < OPEN + 0.55 {
+                // The rails that the shutters run on.
+                let rung = (p[2].atan2(p[1]) * 16.).rem_euclid(1.) < 0.25;
+                let edge = p[0].abs() < OPEN + rod(0.12, t);
+                shell(t, n, if edge { 2.6 } else if rung { 1.6 } else { 0.7 }, GOLD, Kind::Plain, 0., 0., if edge { b'#' } else { 0 });
+            } else {
+                let r = p[0].hypot(p[2]);
+                let rib = ((p[0].atan2(p[2]) / std::f32::consts::TAU * 28.).rem_euclid(1.) - 0.5).abs() > 0.5 - rod(0.1, t) / (r * 0.2244).max(0.3);
+                let lift = ((p[1] - WALL) / ROUND).clamp(0., 1.).asin();
+                let ring = (lift * 7.).rem_euclid(1.) < t / high * 0.75;
+                shell(t, n, if rib { 2. } else if ring { 1.2 } else { 0.45 + 0.2 * hash((p[0].atan2(p[2]) * 4.456 + 90.) as i64, (lift * 7.) as i64) }, 0, Kind::Dome, 0., 0., 0);
+            }
+        }
+        let Some(h) = hit else {
+            return Spot { kind: Kind::Plain, far: 99., u: 9., v: 9., tone: 0., warm: 0., cool: 0., char: b' ', own: 0 };
+        };
+        let p = along(EYE, d, h.far * 0.999);
+        // Light from a place, if nothing is in its way.
+        let light = |from: V, power: f32, soft: f32| {
+            let to: V = std::array::from_fn(|k| from[k] - p[k]);
+            let d2 = dot(to, to);
+            let facing = dot(to, h.normal) / d2.sqrt().max(0.1);
+            if facing <= 0. || meet(along(p, h.normal, 0.03), to).is_some_and(|m| m.far < 1.) { 0. } else { power * facing / (soft + d2) }
+        };
+        // A lamp behind us shines on the telescope and the things around it, not on the room.
+        let key = if h.kind == Kind::Plain && char == 0 && h.far < 14. && p[0].abs() < 7. && p[0].hypot(p[2]) < 9.2 { 0.85 * dot(h.normal, unit([-0.5, 0.55, -0.67])).max(0.).powf(1.3) + 0.05 } else { 0. };
+        let warm = key + light(SUN, 6., 3.).min(0.55);
+        // The opening is large, so its shadows are soft.
+        let cool = [[-3.4, 9., 6.6], [0., 11., 5.5], [3.4, 9., 6.6], [0., 8., 8.2]].iter().map(|&f| light(f, 17., 12.)).sum::<f32>();
+        Spot { kind: h.kind, far: dot(along([0.; 3], d, h.far), [0., UP.sin(), UP.cos()]), u: h.u, v: h.v, tone: h.tone, warm, cool, char, own: h.own }
+    }
+
+    /// Whether a ray from inside goes out through the opening.
+    fn opens(&self, from: V, d: V) -> bool {
+        let o = [from[0], from[1] - WALL, from[2]];
+        let (b, dd) = (dot(o, d), dot(d, d));
+        let t = (-b + (b * b - dd * (dot(o, o) - ROUND * ROUND)).max(0.).sqrt()) / dd;
+        let p = along(from, d, t);
+        p[2] > -2.5 && p[1] > SILL && p[0].abs() < OPEN && meet(from, d).is_none()
+    }
+
+    /// How much light the whole picture gives, and in which colour.
+    fn shine(&mut self) {
+        let mut sums = [0f32; 7];
+        for &(light, color) in &self.lens {
+            sums[if color >= CLAY { 5 } else { (color as usize - 1) / 4 }] += light.min(1.);
+        }
+        // Grey is only for what has no colour at all.
+        sums[0] *= 0.5;
+        let all = sums.iter().sum::<f32>() / self.lens.len() as f32;
+        let best = (0..7).fold(0, |b, k| if sums[k] > sums[b] { k } else { b });
+        let to = if self.at < TURNED { 0.06 } else { (0.28 + all * 2.8).min(1.) * smooth((self.at - TURNED) / 2.5) };
+        self.glow += (to - self.glow) * 0.12;
+        if self.at < TURNED || self.at > SHARP - 1. {
+            self.tint = if self.at < TURNED { self.tint } else { best as u16 * 4 + 1 };
         }
     }
 
-    /// The stars turn around a pole, and sometimes one falls.
+    /// The light and colour of the picture at a place in it, as it is now: running past, blurred, or sharp.
+    fn image(&self, u: f32, v: f32) -> (f32, u16) {
+        let far = (self.reach as f32 * PAST) as i32;
+        let (col, row) = ((u * self.reach as f32 * 2.).round() as i32, (-v * self.reach as f32).round() as i32);
+        let t = self.at;
+        if t < TURNED {
+            // Stars run past while the dome turns.
+            let speed = smooth(t / 1.5) * smooth((TURNED - t) / 1.5);
+            let x = i64::from(col) + (t * 50.) as i64;
+            let hit = (0..1 + (speed * 12.) as i64).any(|k| hash(x - k, i64::from(row) + 900) > 0.993);
+            return (if hit { 0.45 } else { 0. }, GREY);
+        }
+        let blur = 1. - smooth((t - TURNED) / (SHARP - TURNED));
+        let (dx, dy) = if blur > 0.03 {
+            // Out of focus, each place gets its light from somewhere close.
+            let k = blur * self.reach as f32 * 0.3;
+            ((hash(i64::from(col), i64::from(row)) - 0.5) * k * 4., (hash(i64::from(row), i64::from(col) + 400) - 0.5) * k * 2.)
+        } else {
+            (0., 0.)
+        };
+        let (x, y) = (col + dx as i32, row + dy as i32);
+        if x.abs() > far * 2 || y.abs() > far {
+            return (0., GREY);
+        }
+        let (light, color) = self.lens[((y + far) * (far * 4 + 1) + x + far * 2) as usize];
+        (light * smooth((t - TURNED + 0.3) / 1.5), color)
+    }
+
+    /// What is seen through the opening.
     fn sky(&mut self) {
-        self.cells.fill(cell(b' ', 0));
-        let (cols, rows) = (self.cols as f32, self.rows as f32);
-        let (sin, cos) = self.phase(0.0016).sin_cos();
-        let twinkle = (self.clock * 1.5) as i64;
-        for i in 0..self.stars.len() {
-            let (a, r, mut char, color) = self.stars[i];
-            let (y, x) = a.sin_cos();
-            let (x, y) = ((x * cos - y * sin) * r, (x * sin + y * cos) * r);
-            if char == b'*' && hash(i as i64, twinkle) > 0.8 {
-                char = b'+';
+        for i in 0..self.cells.len() {
+            let s = self.spots[i];
+            if s.kind != Kind::Sky {
+                continue;
             }
-            self.dot(char, (cols * 0.36 + x * rows * 1.1) as i32, (rows * 0.3 - y * rows * 0.55) as i32, color);
+            let (light, color) = self.image(s.u, s.v);
+            // The edge of what the telescope sees, and a mark on each side.
+            let r = s.u.hypot(s.v);
+            let edge = (r - 1.08).abs() < 0.5 / self.reach as f32 && (s.v.atan2(s.u) * 14.).rem_euclid(1.) < 0.4;
+            let char = RAMP[(light * 9.).clamp(0., 9.) as usize];
+            self.cells[i] = if edge && light < 0.3 {
+                cell(b'.', GOLD + 1)
+            } else if color == CLAY {
+                cell(char, if light > 0.85 { CREAM } else if light > 0.68 { PEACH } else { CLAY })
+            } else {
+                cell(char, color + (light * 4.4).clamp(0., 3.) as u16)
+            };
         }
-        let (slot, t) = ((self.clock / 19.) as i64, (self.clock % 19.) as f32);
-        if t < 1.1 {
-            let (x, y) = (cols * (0.1 + 0.7 * hash(slot, 11)), rows * (0.03 + 0.2 * hash(slot, 12)));
-            for k in 0..9 {
-                let d = t * 52. - k as f32 * 1.4;
-                self.dot(if k == 0 { b'*' } else { b'\\' }, (x + d) as i32, (y + d * 0.34) as i32, if k == 0 { CREAM } else { GREY + 3 - (k as u16 / 3).min(3) });
-            }
-        }
-        // A satellite, in no hurry.
-        let t = (self.clock % 71.) as f32 / 40.;
-        if self.tick % 8 < 5 {
-            self.dot(b'.', (cols * (1.05 - t * 1.2)) as i32, (rows * (0.05 + 0.2 * t)) as i32, CREAM);
+        if VIEWS[self.view].0 == Neighbour && self.at > SHARP - 1. {
+            self.greet();
         }
     }
 
-    /// A sea of clouds in three layers, between the mountains and under ours.
-    fn clouds(&mut self) {
-        let (cols, rows) = (self.cols, self.rows);
-        let drift = (self.clock % 1e5) as f32;
-        let (top, rock) = ((rows as f32 * 0.72) as usize, self.floor() as usize);
-        for y in top.min(rows)..rows {
-            let deep = (y as f32 / rows as f32 - 0.8) / 0.2;
-            for x in 0..cols {
-                let i = y * cols + x;
-                let land = self.land[i];
-                // The rock we stand on is in front of them.
-                let ours = land != 0 && y > rock && (x as f32) < cols as f32 * 0.215 + rows as f32 * DOME * 2.35 + (y - rock) as f32 * 3.2;
-                if land != 0 {
-                    self.cells[i] = land;
-                }
-                if ours {
-                    continue;
-                }
-                let wide = x as f32 / rows as f32;
-                let at = |y: f32| cloud(wide * 2.2 + drift * 0.006, y * 1.9 + drift * 0.003) + 0.34 * y;
-                let here = at(deep);
-                if here > 0.5 {
-                    // Lit from above: brighter where it's thinner further up.
-                    let light = (0.34 + 3.2 * (here - at(deep - 0.16)) + 0.16 * (hash(i as i64, 3) - 0.5)).clamp(0., 0.99);
-                    self.cells[i] = cell(b".::-=+"[(light * 6.) as usize], GREY + u16::from(light > 0.42));
-                }
-            }
+    /// The one who looks back, with a telescope of its own.
+    fn greet(&mut self) {
+        let (x, y, _) = self.seen(along(EYE, aim(), 50.));
+        let (x, y) = (x as i32 - 15, y as i32 + self.reach * 3 / 10 - 5);
+        let up = self.tick % 8 < 4;
+        clawd(&mut self.cells, self.cols, x, y, None, self.clock % 4.1 < 0.17, (TEAL + 2, TEAL + 3));
+        if self.at > SECOND {
+            put(&mut self.cells, self.cols, b"#", x + 16 + i32::from(!up), y + i32::from(!up), TEAL + 2);
         }
-        for y in 0..top.min(rows) {
-            for i in y * cols..(y + 1) * cols {
-                if self.land[i] != 0 {
-                    self.cells[i] = self.land[i];
-                }
-            }
+        for (k, line) in [r"        __", r"    __-- @)", r" --    _--", r"  \_--", r"  /|\", r" / | \"].into_iter().enumerate() {
+            put(&mut self.cells, self.cols, line.trim_start().as_bytes(), x + 20 + (line.len() - line.trim_start().len()) as i32, y - 1 + k as i32, VIOLET + 2);
+        }
+        if self.tick % 24 < 3 {
+            put(&mut self.cells, self.cols, b"*", x + 29, y, CREAM);
         }
     }
 
-    /// Where the dome looks and how high, as it turns.
-    fn aim(&self) -> (f32, f32) {
-        let k = smooth(self.at / TURNED);
-        (self.turn[0] + (self.turn[1] - self.turn[0]) * k, self.rise[0] + (self.rise[1] - self.rise[0]) * k)
+    /// How far the wall has turned.
+    fn turned(&self) -> f32 {
+        self.turn[0] + (self.turn[1] - self.turn[0]) * smooth(self.at / TURNED)
     }
 
-    /// The dome on its wall: half a ball and a drum, with an opening from the floor to the top.
-    fn dome(&mut self) {
-        let (cx, cy, r) = self.middle();
-        let (sin, cos) = self.aim().0.sin_cos();
-        for row in (cy - r) as i32 - 1..=self.floor() {
-            for col in (cx - r * 2.) as i32 - 1..=(cx + r * 2.) as i32 + 1 {
-                let (u, v) = ((col as f32 + 0.5 - cx) / r / 2., (cy - row as f32 - 0.5) / r);
-                let ball = v > 0.;
-                let z2 = 1. - u * u - if ball { v * v } else { 0. };
-                if z2 < 0. {
-                    continue;
-                }
-                let z = z2.sqrt();
-                // Across the opening, and towards it.
-                let (side, to) = (u * cos - z * sin, u * sin + z * cos);
-                let grain = hash(i64::from(col), i64::from(row));
-                let (char, color) = if side.abs() < OPEN && to > -0.12 {
-                    // Through it we see the wall at the back, lit by the lamp.
-                    let (bu, bv, bz) = (u, v, -z);
-                    let (bs, bt) = (bu * cos - bz * sin, bu * sin + bz * cos);
-                    if ball && bs.abs() < OPEN && bt > -0.12 {
-                        continue;
-                    }
-                    let d2 = (bu + 0.28).powi(2) + (bv - 0.32).powi(2) + (bz + 0.1).powi(2);
-                    let light = 1.5 / (0.6 + 1.3 * d2) + 0.2 * (grain - 0.5);
-                    let angle = bu.atan2(-bz);
-                    let rib = (angle * 5.).rem_euclid(1.) < 0.09 || (ball && (bv * 4.).rem_euclid(1.) < 0.1);
-                    let step = ((light * 2.6) as u16).min(3);
-                    if OPEN - side.abs() < 0.035 {
-                        (b'#', if u > 0. { GOLD + 2 } else { WARM + 2 })
-                    } else if rib {
-                        (if ball { b'+' } else { b'|' }, WARM + step.saturating_sub(1).max(1))
-                    } else {
-                        (b".:-=+"[(light * 2.1).clamp(0., 4.) as usize], WARM + ((light * 1.35) as u16).min(2))
-                    }
+    /// The room, in the light of the lamp and of the picture.
+    fn room(&mut self) {
+        let turn = self.turned();
+        let flicker = 1. + 0.05 * self.phase(2.3).sin() * self.phase(0.7).sin();
+        for i in 0..self.cells.len() {
+            let s = self.spots[i];
+            if s.kind == Kind::Sky {
+                continue;
+            }
+            let (mut tone, mut own, mut char, mut warm) = (s.tone, s.own, s.char, s.warm * flicker);
+            match s.kind {
+                Kind::Wall => (tone, own, char, warm) = wall(s.u + turn, s.v, warm),
+                Kind::Dome => warm *= 0.5,
+                _ => {}
+            }
+            let cool = s.cool * self.glow;
+            let light = (warm + cool) * tone;
+            let base = if cool > warm * 0.9 { self.tint } else if own != 0 { own } else { WARM };
+            let grain = hash(i as i64, 9) - 0.5;
+            let mut out = if light < 0.07 {
+                cell(if char != 0 && tone > 1. { char } else if light + grain * 0.06 > 0.035 { b'.' } else { b' ' }, GREY)
+            } else {
+                let char = if char != 0 {
+                    char
+                } else if s.kind == Kind::Dome && tone < 1. {
+                    // The plates of the dome are calm, so that only its ribs are seen.
+                    b".::-"[(light * 9.).min(3.) as usize]
                 } else {
-                    // Outside: plates of metal under the stars, a little lighter to the right, where the picture is.
-                    let n = [u, if ball { v } else { 0. }, z];
-                    let light = (0.55 * n[0] + 0.5 * n[1] + 0.35 * n[2]).max(0.) + 0.3 * (1. - n[2]).powi(3) + 0.12;
-                    let angle = side.atan2(to);
-                    let seam = (angle * 4.2).rem_euclid(1.) < 0.07 || (ball && (v.asin() * 5.).rem_euclid(1.) < 0.09);
-                    let base = !ball && v > -0.09;
-                    let step = ((light * 2.4 + 0.5 * (grain - 0.5)).clamp(0., 2.)) as u16;
-                    if base {
-                        (b'=', GREY + 1 + u16::from(light > 0.5))
-                    } else if seam {
-                        (if ball { b'+' } else { b'|' }, GREY + step.max(1))
-                    } else {
-                        (b".:-=+"[(light * 4.).clamp(0., 4.) as usize], GREY + step)
-                    }
+                    RAMP[(1.2 + light * 8. + grain * 0.9).clamp(1., 8.) as usize]
                 };
-                self.dot(char, col, row, color);
+                let step = (light * 3.6 + grain * 0.3).clamp(0., 3.) as u16;
+                cell(char, if base == CLAY { [WARM + 1, WARM + 2, CLAY, PEACH][step as usize] } else { base + if s.kind == Kind::Dome { step.min(2) } else { step } })
+            };
+            if s.kind == Kind::Floor && s.u < 9. {
+                // The floor is polished: it gives some of the picture back.
+                let wave = 0.02 * (s.v * 60. + self.phase(0.8)).sin();
+                let (shown, color) = self.image(s.u + wave, s.v);
+                let shown = shown * (0.75 + 0.2 * grain);
+                if shown > light * 0.8 && shown > 0.06 {
+                    let color = if color >= CLAY { WARM + 1 } else { color };
+                    out = cell(RAMP[(shown * 9.).clamp(1., 9.) as usize], color + ((shown * 3.6) as u16).min(2));
+                }
+            }
+            self.cells[i] = out;
+        }
+    }
+
+    /// Draws one character at a distance, behind what is nearer.
+    fn dot(&mut self, char: u8, x: f32, y: f32, far: f32, color: u16) {
+        let (x, y) = (x.floor(), y.floor());
+        if x >= 0. && y >= 0. && x < self.cols as f32 && y < self.rows as f32 {
+            let i = y as usize * self.cols + x as usize;
+            if self.spots[i].far > far {
+                self.cells[i] = cell(char, color);
             }
         }
     }
 
-    /// The lamp, the telescope and Clawd.
-    fn inside(&mut self) {
-        let (cx, cy, r) = self.middle();
-        let floor = self.floor();
-        let (turn, rise) = self.aim();
-        // The lamp is a small spark.
-        let (lx, ly) = ((cx - r * 0.1 + turn * r * 0.3) as i32, (cy - r * 0.42) as i32);
-        for y in (cy - r * 0.9) as i32..ly {
-            self.dot(b'|', lx, y, WARM + 1);
+    fn line(&mut self, a: V, b: V, color: u16) {
+        let (p, q) = (self.seen(a), self.seen(b));
+        let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+        let n = dx.abs().max(dy.abs()).clamp(1., 400.) as i32;
+        let char = if dy.abs() > dx.abs() { b'|' } else if dy.abs() * 3. > dx.abs() { if dx * dy > 0. { b'\\' } else { b'/' } } else { b'-' };
+        for i in 0..=n {
+            let k = i as f32 / n as f32;
+            self.dot(char, p.0 + dx * k, p.1 + dy * k, p.2 + (q.2 - p.2) * k, color);
         }
-        let size = r * 0.13;
-        for dy in -(size * 1.6) as i32..=(size * 1.6) as i32 {
-            for dx in -(size * 3.2) as i32..=(size * 3.2) as i32 {
-                let (px, py) = (dx as f32 / size / 2., dy as f32 / size);
-                if spark(px, py, self.phase(0.15), 1.).0 < 0.06 {
-                    let hot = 1.15 - 0.8 * px.hypot(py);
-                    self.dot(BODY[(hot * 5.).clamp(0., 5.) as usize], lx + dx, ly + dy, if hot > 0.7 { CREAM } else { PEACH });
+    }
+
+    /// The model of the planets close to us: a small sun, which is the Claude spark, and brass rings that carry the rest.
+    fn planets(&mut self) {
+        let (wide, high) = self.scale();
+        let orbit = |r: f32, a: f32| [SUN[0] + r * a.cos(), SUN[1], SUN[2] + r * a.sin()];
+        self.line([SUN[0], 0., SUN[2]], [SUN[0], SUN[1] - 0.3, SUN[2]], GOLD + 2);
+        // How far from the sun, how fast, how large, and the colour.
+        let all = [(0.95, 0.23, 0.1, GREY), (1.3, 0.15, 0.16, ROSE), (1.7, 0.1, 0.19, TEAL), (2.2, 0.06, 0.32, GOLD), (2.75, 0.037, 0.24, VIOLET)];
+        for (r, ..) in all {
+            for i in 0..150 {
+                let (x, y, far) = self.seen(orbit(r, i as f32 * 0.04189));
+                if far > 0.8 {
+                    self.dot(b'.', x, y, far, if far < 5.6 { GOLD + 2 } else { GOLD + 1 });
                 }
             }
         }
-        // The telescope: a pier, and tubes that get wider. All in rows, so across counts half.
-        let from = [cx / 2. + r * 0.34, floor as f32 - 3.2];
-        let (sin, cos) = (rise * 0.95).sin_cos();
-        let long = r * 1.16;
-        let pier = [from[0] + cos * long * 0.36, from[1] - sin * long * 0.36];
-        for y in pier[1] as i32..floor {
-            let wide = 1 + (y - pier[1] as i32) / 4;
-            for dx in -wide..=wide {
-                self.dot(if dx.abs() == wide { b'|' } else { b'#' }, (pier[0] * 2.) as i32 + dx, y, if dx > 0 { WARM + 1 } else { WARM + 2 });
+        // From far to near, with the sun in between.
+        let mut order = all.map(|(r, speed, size, color)| {
+            let at = orbit(r, self.phase(speed) + r * 2.4);
+            (at, size, color)
+        });
+        order.sort_by(|a, b| b.0[2].total_cmp(&a.0[2]));
+        let mut sun = false;
+        for (at, size, color) in order {
+            if !sun && at[2] < SUN[2] {
+                sun = true;
+                self.sun();
+            }
+            let (cx, cy, far) = self.seen(at);
+            if far < 0.9 {
+                continue;
+            }
+            let (a, b) = (size / far * wide, size / far * high);
+            let to = unit(std::array::from_fn(|k| SUN[k] - at[k]));
+            for dy in -(b as i32) - 1..=b as i32 + 1 {
+                for dx in -(a as i32 * 2) - 1..=a as i32 * 2 + 1 {
+                    let (x, y) = (dx as f32 / a.max(0.6), -dy as f32 / b.max(0.6));
+                    let d = 1. - x * x - y * y;
+                    if d > 0. {
+                        let light = (x * to[0] + y * to[1] - d.sqrt() * to[2]).max(0.) + 0.12;
+                        let band = if color == GOLD && (y * 3.5).rem_euclid(1.) < 0.4 { 0.7 } else { 1. };
+                        self.dot(RAMP[(2. + light * band * 7.).min(9.) as usize], cx + dx as f32, cy + dy as f32, far, color + ((light * band * 3.9) as u16).min(3));
+                    } else if color == VIOLET && y.abs() < 0.22 && (1.25..1.9).contains(&x.abs()) {
+                        // One has a ring.
+                        self.dot(b'-', cx + dx as f32, cy + dy as f32, far, VIOLET + 2);
+                    }
+                }
             }
         }
-        let tubes = [(0., 0.1, 0.022), (0.1, 0.36, 0.045), (0.36, 0.96, 0.085), (0.94, 1., 0.1)];
-        for row in (from[1] - long * 1.1) as i32..=floor {
-            for col in (from[0] * 2. - r * 0.3) as i32..=(from[0] * 2. + long * 2.2) as i32 {
-                let (x, y) = ((col as f32 + 0.5) / 2. - from[0], from[1] - row as f32 - 0.5);
-                let (along, off) = ((x * cos + y * sin) / long, (y * cos - x * sin) / r);
-                let Some(&(a, b, half)) = tubes.iter().rev().find(|t| (t.0..t.1).contains(&along) && off.abs() < t.2) else { continue };
-                // Round, with the lamp on its left and the stars on top.
-                let k = off / half;
-                let ring = (along - a) * long < 1. || (b - along) * long < 0.8;
-                let light = 0.5 + 0.5 * k;
-                let (char, color) = if along > 0.985 {
-                    (b'@', TEAL + 3)
-                } else if ring {
-                    (b'#', if light > 0.45 { GOLD + 3 } else { GOLD + 2 })
-                } else {
-                    (b"-=+*#"[(light * 4.99).clamp(0., 4.) as usize], if light > 0.8 { PEACH } else if light > 0.3 { CLAY } else { WARM + 2 })
-                };
-                self.dot(char, col, row, color);
+        if !sun {
+            self.sun();
+        }
+    }
+
+    fn sun(&mut self) {
+        let (wide, high) = self.scale();
+        let (cx, cy, far) = self.seen(SUN);
+        let (a, b) = (0.62 / far * wide, 0.62 / far * high);
+        for dy in -(b * 2.2) as i32..=(b * 2.2) as i32 {
+            for dx in -(a * 2.2) as i32..=(a * 2.2) as i32 {
+                let (x, y) = (dx as f32 / a, dy as f32 / b);
+                let (gap, r) = (spark(x, y, self.phase(0.13), 1. + 0.03 * self.phase(1.1).sin()).0, x.hypot(y));
+                if gap < 0.04 {
+                    let hot = 1.15 - 0.75 * r;
+                    let color = if hot > 0.72 { CREAM } else if hot > 0.5 { PEACH } else { CLAY };
+                    self.dot(BODY[(hot * 5.).clamp(0., 5.) as usize], cx + dx as f32, cy + dy as f32, far, color);
+                } else if hash(i64::from(dx), i64::from(dy) + 50) > 0.4 + 0.3 * r {
+                    self.dot(b'.', cx + dx as f32, cy + dy as f32, far, WARM + 2);
+                }
             }
         }
-        // Clawd, on a box, with one eye at the glass.
-        let (x, y) = ((from[0] * 2.) as i32 - 18, floor - 5);
-        let turning = self.at < TURNED;
-        let step = turning.then_some((self.tick / 3) as usize);
-        for row in y + 1..y + 3 {
-            self.dot(b' ', x + 5, row, 0);
+    }
+
+    /// Dust in the air, in the light from above.
+    fn dust(&mut self) {
+        for i in 0..46 {
+            let own = |k: i64| hash(i, k + 700);
+            let fall = ((self.clock * (0.01 + 0.015 * f64::from(own(0))) + f64::from(own(1))) % 1.) as f32;
+            let sway = self.phase(0.1 + 0.1 * f64::from((own(2) * 8.).floor())).sin();
+            let p = [-4. + 8. * own(3) + 0.3 * sway, 6.5 * (1. - fall), -4. + 10. * own(4)];
+            let (x, y, far) = self.seen(p);
+            let near = far < 4.;
+            let color = if self.glow > 0.3 { self.tint + 1 + u16::from(near) } else { GREY + 1 };
+            self.dot(if near { b'*' } else { b'.' }, x, y, far, color);
         }
+    }
+
+    /// Clawd on the platform, with an eye at the glass. It walks while the dome turns.
+    fn keeper(&mut self) {
+        let (left, top, _) = self.seen([STAND[0][0], STAND[1][1], -2.45]);
+        let (right, _, _) = self.seen([STAND[1][0], STAND[1][1], -2.45]);
+        let (x, y) = (((left + right) / 2.) as i32 - 5, top as i32 - 5);
+        for row in y..y + 4 {
+            put(&mut self.cells, self.cols, b"            ", x + 3, row, 0);
+        }
+        let step = (self.at < TURNED).then_some((self.tick / 3) as usize);
         clawd(&mut self.cells, self.cols, x, y, step, self.clock % 5.3 < 0.17, (CLAY, CREAM));
-        // The cup stands on the rock outside, where it's cold.
-        let (x, y) = ((cx + r * 2.16) as i32, floor);
+        // Something warm to drink, on the lower step.
+        let (x, y, _) = self.seen([1.75, 1.1, -2.6]);
+        let (x, y) = (x as i32 - 2, y as i32 - 1);
         put(&mut self.cells, self.cols, b"c[_]", x, y, PEACH);
         for k in 0..3 {
             if (self.tick / 3 + k) % 4 != 0 {
-                self.dot(if (self.tick / 4 + k) % 2 == 0 { b'(' } else { b')' }, x + 2, y - 1 - k as i32, GREY + 2);
+                put(&mut self.cells, self.cols, if (self.tick / 4 + k) % 2 == 0 { b"(" } else { b")" }, x + 2, y - 1 - k as i32, GREY + 2);
             }
         }
+    }
+
+    /// A blackboard on the floor: the name of it, how far it is, and what Clawd says.
+    fn board(&mut self) {
+        const WIDE: i32 = 44;
+        let (what, [name, far, first, second]) = VIEWS[self.view];
+        let (left, top) = ((self.cols as f32 * 0.475) as i32 - WIDE / 2, self.rows as i32 - 13);
+        for y in 0..7 {
+            let edge = y == 0 || y == 6;
+            let line: Vec<u8> = (0..WIDE).map(|x| if edge { b'=' } else if x == 0 || x == WIDE - 1 { b'|' } else { b' ' }).collect();
+            put(&mut self.cells, self.cols, &line, left, top + y, WARM + 2);
+        }
+        for y in 7..9 {
+            put(&mut self.cells, self.cols, b"//", left + 5 - y + 7, top + y, WARM + 1);
+            put(&mut self.cells, self.cols, b"\\\\", left + WIDE - 7 + y - 7, top + y, WARM + 1);
+        }
+        let typed = |text: &str, from: f32, t: f32| (((t - from) * 14.).max(0.) as usize).min(text.len());
+        let mut line = |text: &str, n: usize, y: i32, color: u16| put(&mut self.cells, self.cols, &text.as_bytes()[..n], left + 3, top + y, color);
+        let t = self.at;
+        if t < TURNED {
+            line("turning...", 10, 1, GREY + 2);
+            return;
+        }
+        // In the end it's no mystery.
+        let (name, far) = match what {
+            Bug if t > SECOND => ("a bug", "0.00 light years"),
+            Nothing if t > SECOND => ("70 galaxies", "13 billion light years"),
+            _ => (name, far),
+        };
+        line(name, typed(name, SHARP, t), 1, CREAM);
+        line(far, typed(far, SHARP + 1.5, t), 2, GREY + 2);
+        let (text, from) = if t < SECOND { (first, FIRST) } else { (second, SECOND) };
+        line(text, typed(text, from, t), 4, CLAY);
     }
 
     /// Two discs of stars, on their way to each other.
@@ -545,16 +837,16 @@ impl Art {
         }
     }
 
-    /// Fills the round picture.
+    /// Fills the picture.
     fn look(&mut self) {
-        let (reach, what, t) = (self.reach, VIEWS[self.view].0, self.at - TURNED);
-        let wide = (reach * 4 + 1) as usize;
+        let (size, what, t) = (self.reach as f32, VIEWS[self.view].0, self.at - TURNED);
+        let far = (size * PAST) as i32;
+        let wide = (far * 4 + 1) as usize;
         if what == Galaxies {
             self.lens.fill((0., GREY));
-            let size = reach as f32;
             for m in &self.motes {
-                let (x, y) = ((m.at[0] * size * 2.) as i32 + reach * 2, reach - (m.at[1] * size) as i32);
-                if x >= 0 && x < wide as i32 && y >= 0 && y <= reach * 2 {
+                let (x, y) = ((m.at[0] * size * 2.) as i32 + far * 2, far - (m.at[1] * size) as i32);
+                if x >= 0 && x < wide as i32 && y >= 0 && y <= far * 2 {
                     let spot = &mut self.lens[y as usize * wide + x as usize];
                     *spot = (spot.0 + 0.24, if spot.0 > 0.5 { spot.1 } else { m.color });
                 }
@@ -563,12 +855,9 @@ impl Art {
             return;
         }
         let hearts = self.hearts;
-        for row in 0..=reach * 2 {
-            for col in 0..=reach * 4 {
-                let (x, y) = ((col - reach * 2) as f32 / reach as f32 / 2., (reach - row) as f32 / reach as f32);
-                if x * x + y * y > 1.05 {
-                    continue;
-                }
+        for row in 0..=far * 2 {
+            for col in 0..=far * 4 {
+                let (x, y) = ((col - far * 2) as f32 / size / 2., (far - row) as f32 / size);
                 let i = row as usize * wide + col as usize;
                 let own = hash(i as i64, self.view as i64 + 60);
                 let star = if own > 0.985 { (0.25 + 40. * (own - 0.985), GREY) } else { (0., GREY) };
@@ -688,114 +977,45 @@ impl Art {
         let bend = 0.07 + (u - 0.55) * 0.55 + 0.03 * (self.phase(2.) + v.signum()).sin();
         if (0.55..0.85).contains(&u) && (v.abs() - bend).abs() < 0.018 { (0.45, WARM) } else { (star.0 * 0.7, star.1) }
     }
+}
 
-    /// Draws the round picture in its ring: first it runs past, then it gets sharp.
-    fn glass(&mut self) {
-        let (reach, cols, rows) = (self.reach, self.cols as f32, self.rows as f32);
-        let (cx, cy) = ((cols * 0.7) as i32, (rows * 0.42) as i32);
-        let wide = (reach * 4 + 1) as usize;
-        let t = self.at;
-        let blur = 1. - smooth((t - TURNED) / (SHARP - TURNED));
-        let fade = smooth((t - TURNED + 0.3) / 1.5);
-        // Light goes from the telescope to the ring.
-        let (dx, _, r) = self.middle();
-        let (sin, cos) = (self.aim().1 * 0.95).sin_cos();
-        let tip = [dx + r * 0.68 + cos * r * 2.36, self.floor() as f32 - 3.2 - sin * r * 1.18];
-        for (a, b) in [(-0.42, -0.9f32), (-0.42, 0.9)] {
-            let end = [cx as f32 + a * 2. * reach as f32 * 1.05, cy as f32 + b * reach as f32 * 1.02];
-            let n = (end[0] - tip[0]).abs() as i32 / 2;
-            for i in 1..n {
-                let k = i as f32 / n as f32;
-                if (i64::from(i) - self.tick / 2).rem_euclid(4) != 0 {
-                    self.dot(b'.', (tip[0] + (end[0] - tip[0]) * k) as i32, (tip[1] + (end[1] - tip[1]) * k) as i32, TEAL + 2);
-                }
-            }
-        }
-        for row in -reach - 1..=reach + 1 {
-            for col in -reach * 2 - 2..=reach * 2 + 2 {
-                let d = (col as f32 / 2.).hypot(row as f32) / reach as f32;
-                if d >= 1. {
-                    if d < 1.04 {
-                        let light = (-row as f32 - col as f32 / 2.) / reach as f32;
-                        self.dot(b'#', cx + col, cy + row, if light > 1.3 { GOLD + 3 } else if light > 0. { GOLD + 2 } else { GOLD + 1 });
-                    }
-                    continue;
-                }
-                let at = |x: i32, y: i32| {
-                    let (x, y) = (x.clamp(-reach * 2, reach * 2), y.clamp(-reach, reach));
-                    self.lens[(y + reach) as usize * wide + (x + reach * 2) as usize]
-                };
-                let (light, color) = if t < TURNED {
-                    // Stars run past while the dome turns.
-                    let speed = 70. * smooth(t / 1.5) * smooth((TURNED - t) / 1.5);
-                    let x = i64::from(col) + (t * 46.) as i64;
-                    let long = 1 + (speed / 6.) as i64;
-                    let hit = (0..long).any(|k| hash(x - k, i64::from(row) + 900) > 0.994);
-                    (if hit { 0.45 } else { 0. }, GREY)
-                } else if blur > 0.03 {
-                    // Out of focus, each place gets its light from somewhere close.
-                    let far = blur * reach as f32 * 0.3;
-                    let (a, b) = (hash(i64::from(col), i64::from(row)) - 0.5, hash(i64::from(row), i64::from(col) + 400) - 0.5);
-                    at(col + (a * far * 4.) as i32, row + (b * far * 2.) as i32)
-                } else {
-                    at(col, row)
-                };
-                let light = light * if t < TURNED { 1. } else { fade } * (1.1 - 0.5 * d.powi(6));
-                let char = RAMP[(light * 9.).clamp(0., 9.) as usize];
-                let color = if color == CLAY { if light > 0.85 { CREAM } else if light > 0.68 { PEACH } else { CLAY } } else { color + (light * 4.4).clamp(0., 3.) as u16 };
-                self.dot(char, cx + col, cy + row, color);
-            }
-        }
-        // Clawd's neighbour is waving.
-        if VIEWS[self.view].0 == Neighbour && t > SHARP - 1. {
-            self.greet(cx, cy);
-        }
+/// The wall at an angle and a height: shelves, a door, charts of the sky, and lamps in between.
+/// How light it is, a colour and a character of its own, and the light of the lamps with it.
+fn wall(angle: f32, high: f32, warm: f32) -> (f32, u16, u8, f32) {
+    let turn = (angle / std::f32::consts::TAU).rem_euclid(1.) * 18.;
+    let (part, at) = (turn as i64, turn.fract());
+    let lamp = (turn + 0.5).fract() - 0.5;
+    let light = warm + 0.07 + 0.7 * glow(lamp * lamp * 9. + (high - 2.5).powi(2), 0.7);
+    if lamp.abs() < 0.05 {
+        // A pillar with a lamp on it.
+        return if (2.3..2.75).contains(&high) { (1., GOLD, b'@', 1.) } else { (1.2, 0, b'|', light) };
     }
-
-    /// The one who looks back, with a telescope of its own.
-    fn greet(&mut self, cx: i32, cy: i32) {
-        let (x, y) = (cx - 15, cy + self.reach * 3 / 10 - 5);
-        let up = self.at > SECOND && self.tick % 8 < 4;
-        clawd(&mut self.cells, self.cols, x, y, None, self.clock % 4.1 < 0.17, (TEAL + 2, TEAL + 3));
-        let wave: [&[u8]; 2] = if up { [b"#", b" "] } else { [b" ", b"#"] };
-        if self.at > SECOND {
-            put(&mut self.cells, self.cols, wave[0], x + 16, y, TEAL + 2);
-            put(&mut self.cells, self.cols, wave[1], x + 17, y + 1, TEAL + 2);
+    match part % 6 {
+        // A door, with a round window.
+        2 => {
+            let (x, y) = ((at - 0.5) * 3.49, high - 1.9);
+            if x.abs() > 0.85 || high > 2.7 { (0.45, 0, 0, light) } else if x.hypot(y) < 0.36 { (1., TEAL, b'#', 0.5) } else if x.abs() > 0.72 { (1.2, 0, b'|', light) } else { (0.75, 0, 0, light) }
         }
-        for (k, line) in [r"        __", r"    __-- @)", r" --    _--", r"  \_--", r"  /|\", r" / | \"].into_iter().enumerate() {
-            put(&mut self.cells, self.cols, line.trim_start().as_bytes(), x + 20 + (line.len() - line.trim_start().len()) as i32, y - 1 + k as i32, VIOLET + 2);
-        }
-        if self.tick % 24 < 3 {
-            put(&mut self.cells, self.cols, b"*", x + 29, y, CREAM);
-        }
-    }
-
-    /// The name of it, how far it is, and what Clawd says.
-    fn words(&mut self) {
-        let (what, [name, far, first, second]) = VIEWS[self.view];
-        let (cx, y) = ((self.cols as f32 * 0.7) as i32, (self.rows as f32 * 0.42) as i32 + self.reach + 3);
-        let typed = |text: &str, from: f32, t: f32| (((t - from) * 14.).max(0.) as usize).min(text.len());
-        let mut line = |text: &str, n: usize, y: i32, color: u16| {
-            if n > 0 {
-                let x = cx - text.len() as i32 / 2;
-                put(&mut self.cells, self.cols, &[b" ", &text.as_bytes()[..n], b" "].concat(), x - 1, y, color);
+        // A chart with a few stars.
+        4 => {
+            if !(0.16..0.84).contains(&at) || !(0.8..2.8).contains(&high) {
+                (0.45, 0, 0, light)
+            } else if hash((at * 22.) as i64, (high * 3.) as i64 + part) > 0.86 {
+                (1., GREY, b'*', 0.75)
+            } else {
+                (0.35, TEAL, 0, light + 0.2)
             }
-        };
-        let t = self.at;
-        if t < TURNED {
-            line("turning...", 10, y, GREY + 2);
-            return;
         }
-        // In the end it's no mystery.
-        let (name, far) = match what {
-            Bug if t > SECOND => ("a bug", "0.00 light years"),
-            Nothing if t > SECOND => ("70 galaxies", "13 billion light years"),
-            _ => (name, far),
-        };
-        line(name, typed(name, SHARP, t), y, CREAM);
-        line(far, typed(far, SHARP + 1.5, t), y + 1, GREY + 2);
-        let (text, from) = if t < SECOND { (first, FIRST) } else { (second, SECOND) };
-        line(text, typed(text, from, t), y + 3, CLAY);
+        // Books. Each shelf has blocks of one colour.
+        _ => {
+            let shelf = high / 0.62;
+            if shelf.fract() < 0.16 {
+                return (0.7, 0, b'_', light);
+            }
+            let own = hash(part * 40 + (at * 7.) as i64, shelf as i64);
+            let color = [0, 0, 0, ROSE, 0, 0, TEAL, 0][(own * 8.) as usize];
+            (if own < 0.15 { 0.1 } else { 0.4 + 0.4 * own }, color, if own > 0.15 && light > 0.3 { b'|' } else { 0 }, light)
+        }
     }
 }
 
@@ -902,9 +1122,9 @@ mod tests {
             for i in 0..if w == 1366 { 5_000 } else { 1_800 } {
                 art.step(0.25);
                 assert!(art.cells.iter().all(|&c| (32..127).contains(&(c & 127)) && usize::from(c >> 7) < COLORS.len()), "{i}");
-                // Every picture shows something in the end.
+                // Every picture shows something in the end. On a tiny display, far galaxies fall between the cells.
                 let lit = art.lens.iter().filter(|l| l.0 > 0.15).count();
-                seen[art.view] |= art.at > SECOND && lit * 40 > art.lens.len();
+                seen[art.view] |= art.at > SECOND && (lit * 50 > art.lens.len() || w == 100 && VIEWS[art.view].0 == Nothing);
             }
             assert!(seen.iter().all(|&s| s), "{w}: {seen:?}");
         }

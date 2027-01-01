@@ -76,7 +76,8 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
   a city of files where Claude Code fixes a bug (`src/city.rs`: only a few houses have readable code);
   a railway that is a git graph, with pull requests as trains (`src/railway.rs`: boxes and lines in
   perspective, and a moving lamp on a still view);
-  an observatory whose round view shows eight things (`src/observatory.rs`: its galaxies are real orbits).
+  an observatory from the inside, where what is found lights the room (`src/observatory.rs`: traced once, its
+  galaxies are real orbits; the first version, a dome from outside with a round picture, had "no depth").
   Not done, as a start: an aquarium, a clockwork, a city seen through rain.
 - **Depth.** The user called a side-on scene "kinda flat". Use real perspective, layers from near to far,
   and light that falls on things. `src/circuit.rs` traces rays once and only lights them anew;
