@@ -15,4 +15,5 @@ pub mod limbus;
 pub mod observatory;
 pub mod planet;
 pub mod railway;
+pub mod rain;
 pub mod whale;

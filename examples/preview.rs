@@ -48,6 +48,7 @@ fn main() {
         Some("whale") => draw!(whale, seconds, seed),
         Some("city") => draw!(city, seconds, seed),
         Some("railway") => draw!(railway, seconds, seed),
+        Some("rain") => draw!(rain, seconds, seed),
         Some("observatory") => draw!(observatory, seconds, seed),
         Some("island") => draw!(island, seconds, seed),
         Some("house") => draw!(house, seconds, seed),
@@ -58,7 +59,7 @@ fn main() {
         Some("limbus") => draw!(limbus, seconds, seed),
         Some("planet") => draw!(planet, seconds, seed),
         _ => {
-            eprintln!("which scene? spark, bonsai, circuit, fishing, blackhole, library, whale, city, railway, observatory, island, house, aurora, clouds, lighthouse, limbus or planet");
+            eprintln!("which scene? spark, bonsai, circuit, fishing, blackhole, library, whale, city, railway, observatory, island, house, aurora, clouds, rain, lighthouse, limbus or planet");
             std::process::exit(2);
         }
     }

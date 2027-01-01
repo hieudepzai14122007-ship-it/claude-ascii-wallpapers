@@ -87,7 +87,9 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
   curve over the ground, and its folds add up by themselves. The sky is made of upright characters, the water of flat ones);
   a balloon over a sea of clouds (`src/clouds.rs`: hills from a tile of round puffs, walked over column by column, half of
   the columns in each step. The user wanted random words in it, as in the others: talk, banners, and clouds made of a word).
-  Not done, as a start: an aquarium, a clockwork, a city seen through rain.
+  a street in the rain behind a fogged window (`src/rain.rs`: what is outside is light in red, green and blue, so that it can be
+  blurred, and becomes characters last. Notes are written stroke by stroke. Add a note or some weather as a line in `NOTES` or `WEATHER`).
+  Not done, as a start: an aquarium, a clockwork.
 - **Depth.** The user called a side-on scene "kinda flat". Use real perspective, layers from near to far,
   and light that falls on things. `src/circuit.rs` traces rays once and only lights them anew;
   `src/limbus.rs` has a street that moves, `src/library.rs` a hall.
