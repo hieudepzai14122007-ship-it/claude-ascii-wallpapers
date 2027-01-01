@@ -8,3 +8,4 @@ pub mod library;
 pub mod lighthouse;
 pub mod limbus;
 pub mod planet;
+pub mod whale;
