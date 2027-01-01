@@ -4,7 +4,7 @@
 
 mod pace;
 
-#[cfg(not(any(feature = "blackhole", feature = "bonsai", feature = "circuit", feature = "city", feature = "fishing", feature = "library", feature = "lighthouse", feature = "limbus", feature = "observatory", feature = "planet", feature = "railway", feature = "whale")))]
+#[cfg(not(any(feature = "blackhole", feature = "bonsai", feature = "circuit", feature = "city", feature = "fishing", feature = "island", feature = "library", feature = "lighthouse", feature = "limbus", feature = "observatory", feature = "planet", feature = "railway", feature = "whale")))]
 use claude_ascii::art::{Art, COLORS};
 #[cfg(feature = "bonsai")]
 use claude_ascii::bonsai::{Art, COLORS};
@@ -22,6 +22,8 @@ use claude_ascii::city::{Art, COLORS};
 use claude_ascii::railway::{Art, COLORS};
 #[cfg(feature = "observatory")]
 use claude_ascii::observatory::{Art, COLORS};
+#[cfg(feature = "island")]
+use claude_ascii::island::{Art, COLORS};
 #[cfg(feature = "library")]
 use claude_ascii::library::{Art, COLORS};
 #[cfg(feature = "lighthouse")]

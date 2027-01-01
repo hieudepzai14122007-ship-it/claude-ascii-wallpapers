@@ -106,7 +106,12 @@ pub fn stroke(angle: f32) -> u8 {
 
 /// The size of a character in pixels, and the grid that covers a display.
 pub fn grid(width: i32, height: i32) -> (i32, i32, usize, usize) {
-    let ch = ((height as f32 / 135.).round() as i32 * 2).max(12);
+    fine_grid(width, height, 67.5, 12)
+}
+
+/// The same with about as many `lines` as asked for, but no character lower than `least` pixels.
+pub fn fine_grid(width: i32, height: i32, lines: f32, least: i32) -> (i32, i32, usize, usize) {
+    let ch = ((height as f32 / lines / 2.).round() as i32 * 2).max(least);
     let cw = ch / 2;
     (cw, ch, (width as usize).div_ceil(cw as usize).max(1), (height as usize).div_ceil(ch as usize).max(1))
 }
@@ -343,6 +348,51 @@ impl Art {
     }
 }
 
+/// A place or a way in space.
+pub type V = [f32; 3];
+
+pub fn dot(a: V, b: V) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+pub fn along(o: V, d: V, t: f32) -> V {
+    std::array::from_fn(|k| o[k] + d[k] * t)
+}
+
+pub fn unit(a: V) -> V {
+    let long = dot(a, a).sqrt().max(1e-6);
+    a.map(|c| c / long)
+}
+
+/// A fixed random number from 0 to 1 for a place.
+pub fn hash(a: i64, b: i64) -> f32 {
+    let h = a.wrapping_mul(0x1E37_79B9_7F4A_7C15).wrapping_add(b.wrapping_mul(0x42B2_AE3D_27D4_EB4F)) as u64;
+    let h = (h ^ h >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    ((h ^ h >> 27).wrapping_mul(0x94D0_49BB_1331_11EB) >> 40) as f32 / (1u64 << 24) as f32
+}
+
+pub fn noise(x: f32, y: f32) -> f32 {
+    let (i, j, f, g) = (x.floor(), y.floor(), x - x.floor(), y - y.floor());
+    let at = |a: f32, b: f32| hash((i + a) as i64, (j + b) as i64);
+    let (f, g) = (f * f * (3. - 2. * f), g * g * (3. - 2. * g));
+    let (a, b) = (at(0., 0.) + (at(1., 0.) - at(0., 0.)) * f, at(0., 1.) + (at(1., 1.) - at(0., 1.)) * f);
+    a + (b - a) * g
+}
+
+/// Noise with finer noise on it, from 0 to 1.
+pub fn cloud(x: f32, y: f32) -> f32 {
+    0.53 * noise(x, y) + 0.27 * noise(x * 2.1 + 9., y * 2.1) + 0.13 * noise(x * 4.3, y * 4.3 + 5.) + 0.07 * noise(x * 8.7, y * 8.7)
+}
+
+pub fn smooth(k: f32) -> f32 {
+    let k = k.clamp(0., 1.);
+    k * k * (3. - 2. * k)
+}
+
+/// How much of a small round light reaches a place at this distance.
+pub fn glow(d2: f32, size: f32) -> f32 {
+    (-d2 / (size * size)).exp()
+}
 
 #[cfg(test)]
 mod tests {

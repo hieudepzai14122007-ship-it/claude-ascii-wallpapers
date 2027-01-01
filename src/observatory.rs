@@ -3,7 +3,7 @@
 //! floor. For each new thing the dome turns: the wall runs past, and so do the stars. Our view stands still, so
 //! what each cell sees, and the light on it, is worked out once. x is to the right, y up, z ahead.
 
-use crate::art::{self, BODY, Rng, cell, clawd, put, spark};
+use crate::art::{self, BODY, Rng, V, along, cell, clawd, cloud, dot, glow, hash, noise, put, smooth, spark, unit};
 
 /// 0xRRGGBB: night, then grey, rose, teal, gold, violet and warm in four steps each, then clay, peach, cream.
 pub const COLORS: [u32; 28] = [
@@ -53,8 +53,6 @@ const FIRST: f32 = 13.;
 const SECOND: f32 = 32.;
 const NEXT: f32 = 52.;
 const TICKS: f64 = 8.;
-
-type V = [f32; 3];
 
 /// Our eyes, how far we look up (radians), and how much we see.
 const EYE: V = [0., 2.5, -6.2];
@@ -167,49 +165,6 @@ pub struct Art {
     clock: f64,
     tick: i64,
     rng: Rng,
-}
-
-fn dot(a: V, b: V) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn along(o: V, d: V, t: f32) -> V {
-    std::array::from_fn(|k| o[k] + d[k] * t)
-}
-
-fn unit(a: V) -> V {
-    let long = dot(a, a).sqrt().max(1e-6);
-    a.map(|c| c / long)
-}
-
-/// A fixed random number from 0 to 1 for a place.
-fn hash(a: i64, b: i64) -> f32 {
-    let h = a.wrapping_mul(0x1E37_79B9_7F4A_7C15).wrapping_add(b.wrapping_mul(0x42B2_AE3D_27D4_EB4F)) as u64;
-    let h = (h ^ h >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    ((h ^ h >> 27).wrapping_mul(0x94D0_49BB_1331_11EB) >> 40) as f32 / (1u64 << 24) as f32
-}
-
-fn noise(x: f32, y: f32) -> f32 {
-    let (i, j, f, g) = (x.floor(), y.floor(), x - x.floor(), y - y.floor());
-    let at = |a: f32, b: f32| hash((i + a) as i64, (j + b) as i64);
-    let (f, g) = (f * f * (3. - 2. * f), g * g * (3. - 2. * g));
-    let (a, b) = (at(0., 0.) + (at(1., 0.) - at(0., 0.)) * f, at(0., 1.) + (at(1., 1.) - at(0., 1.)) * f);
-    a + (b - a) * g
-}
-
-/// Noise with finer noise on it, from 0 to 1.
-fn cloud(x: f32, y: f32) -> f32 {
-    0.53 * noise(x, y) + 0.27 * noise(x * 2.1 + 9., y * 2.1) + 0.13 * noise(x * 4.3, y * 4.3 + 5.) + 0.07 * noise(x * 8.7, y * 8.7)
-}
-
-fn smooth(k: f32) -> f32 {
-    let k = k.clamp(0., 1.);
-    k * k * (3. - 2. * k)
-}
-
-/// How much of a small round light reaches a place at this distance.
-fn glow(d2: f32, size: f32) -> f32 {
-    (-d2 / (size * size)).exp()
 }
 
 /// The way the telescope looks.

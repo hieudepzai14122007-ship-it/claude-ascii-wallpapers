@@ -77,7 +77,10 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
   a railway that is a git graph, with pull requests as trains (`src/railway.rs`: boxes and lines in
   perspective, and a moving lamp on a still view);
   an observatory from the inside, where what is found lights the room (`src/observatory.rs`: traced once, its
-  galaxies are real orbits; the first version, a dome from outside with a round picture, had "no depth").
+  galaxies are real orbits; the first version, a dome from outside with a round picture, had "no depth");
+  a floating island that turns (`src/island.rs`: a real 3D world of blocks, one ray per cell and one to each light;
+  the air knows how far the next block is, so rays jump. Add to it by writing blocks in `World::new`;
+  its characters are smaller, with `fine_grid`, which the user asked for to see the shapes better).
   Not done, as a start: an aquarium, a clockwork, a city seen through rain.
 - **Depth.** The user called a side-on scene "kinda flat". Use real perspective, layers from near to far,
   and light that falls on things. `src/circuit.rs` traces rays once and only lights them anew;
@@ -109,7 +112,7 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
 - Angles that grow with time go through `phase()` (an `f64` clock, reduced first), so they stay exact
   for weeks.
 - Characters must be printable ASCII (32 to 126): the glyph sheet has nothing else. A cell is
-  `color << 7 | char`.
+  `color << 7 | char`, and an empty cell is a space, not 0: `main.rs` stops on a 0.
 - Cells are twice as high as wide. Lengths across are in cells; halve them going down.
 - `WM_SIZE` gives the window its own layer (`WS_EX_LAYERED`) and `app.manifest` names Windows 10/11.
   Without both, it is invisible on the main display of Windows 11.

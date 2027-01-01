@@ -5,6 +5,7 @@ pub mod bonsai;
 pub mod circuit;
 pub mod city;
 pub mod fishing;
+pub mod island;
 pub mod library;
 pub mod lighthouse;
 pub mod limbus;
