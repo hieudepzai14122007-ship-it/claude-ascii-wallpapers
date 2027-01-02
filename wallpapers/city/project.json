@@ -1,0 +1,7 @@
+{
+  "title": "Codebase City",
+  "description": "A city at night where every building is a file. Clawd gets a prompt in Claude Code, helpers hop over the roofs to the bug, and when the tests pass the city turns green for a moment.",
+  "type": "application",
+  "file": "claude-city.exe",
+  "preview": "preview.png"
+}

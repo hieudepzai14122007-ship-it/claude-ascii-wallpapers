@@ -16,7 +16,7 @@ Then show them the picture. For a scene called `NAME`:
    `COLORS: [u32; N]` (0xRRGGBB, the background first) and an `Art` with the public fields
    `cw, ch, cols, rows, cells`, plus `Art::new(width, height, bar, seed)` and `step(dt)`, which moves
    on by `dt` seconds and fills `cells`. Borrow from `src/art.rs`: `grid`, `put`, `cell`, `clawd`,
-   `spark`, `stroke`, `Rng`, `THOUGHTS`.
+   `spark`, `stroke`, `Rng`, `THOUGHTS`, `say` (a line of speech), and for 3D `Thing`, `meet` and `crab` (Clawd as boxes).
 2. **`src/lib.rs`**: `pub mod NAME;`
 3. **`src/main.rs`**: a `use` line behind `feature = "NAME"`, and `NAME` in the `not(any(...))` above it.
 4. **`Cargo.toml`**: `NAME = []` under `[features]`.
@@ -69,8 +69,38 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
   a few muted ones the scene needs. Dim things are dim: at most one or two bright spots.
 - **A new idea each time**, not a variation. Done: the spark itself, fishing at night, a bonsai through
   the seasons, a ringed planet, a lighthouse whose light makes the fog readable,
-  and, off the theme because it was asked for, Limbus Company (Dante's clock and the bus). Not done, as a start: a
-  night train, a library, an aquarium, a clockwork, a city seen through rain.
+  and, off the theme because it was asked for, Limbus Company (Dante's clock and the bus);
+  a circuit board where a wave goes through a diode, an op-amp and a transistor to a lamp;
+  an endless library with Clawd on a ladder; a black hole that bends its ring of text;
+  Clawd's submarine and DeepSeek's whale (`src/whale.rs`: a solid body from points on its skin);
+  a city of files where Claude Code fixes a bug (`src/city.rs`: only a few houses have readable code);
+  a railway that is a git graph, with pull requests as trains (`src/railway.rs`: boxes and lines in
+  perspective, and a moving lamp on a still view);
+  an observatory from the inside, where what is found lights the room (`src/observatory.rs`: traced once, its
+  galaxies are real orbits; the first version, a dome from outside with a round picture, had "no depth");
+  a floating island that turns (`src/island.rs`: a real 3D world of blocks, one ray per cell and one to each light;
+  the air knows how far the next block is, so rays jump. Add to it by writing blocks in `World::new`;
+  its characters are smaller, with `fine_grid`, which the user asked for to see the shapes better);
+  a dollhouse without its front wall (`src/house.rs`: boxes, balls and tubes in tables, one per room. The cut stays still and
+  only what is behind it shifts; rays are traced again only while we move, and shadows are remembered);
+  a lake under northern lights, without a word, as "something more ambient" was asked for (`src/aurora.rs`: a curtain is a
+  curve over the ground, and its folds add up by themselves. The sky is made of upright characters, the water of flat ones);
+  a balloon over a sea of clouds (`src/clouds.rs`: hills from a tile of round puffs, walked over column by column, half of
+  the columns in each step. The user wanted random words in it, as in the others: talk, banners, and clouds made of a word);
+  glowing jellyfish in the deep sea (`src/deep.rs`: bells one can see through, as half balls met by a ray, and tentacles that
+  are sentences hanging down. The floor is traced once, water and floor are lit twice a second. `tone` in `src/art.rs` is from here on shared);
+  a journey through the solar system (`src/solar.rs`: an eye that flies between planets, which are balls met by a ray with a
+  skin from noise. While it stays at one, hardly a cell changes, so it's the cheapest; it draws twice as often while it flies);
+  the real sky over a campfire (`src/starmap.rs`: made-up constellations came first, and the user wanted real ones. Stars are from
+  ESA's Hipparcos catalogue in `src/stars.txt`, a test holds the figures against it, and only points without a star may move).
+  Not done, as a start: an aquarium, a clockwork, a city seen through rain.
+- **Depth.** The user called a side-on scene "kinda flat". Use real perspective, layers from near to far,
+  and light that falls on things. `src/circuit.rs` traces rays once and only lights them anew;
+  `src/limbus.rs` has a street that moves, `src/library.rs` a hall.
+- **Rich.** Another was "kinda too simple". Several things going on at different distances and speeds,
+  with details worth finding.
+- **But not cluttered.** The library was "hơi rối" with a book in every cell. Detail belongs close by; far things
+  are blocks of one dim colour, and only the subject is bright.
 - Leave the bottom 48 pixels at 1080p without anything important (`bar`, the taskbar), and the top left
   not too busy (icons).
 
@@ -87,14 +117,14 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
 
 - `step` gets the time since the last frame, up to 0.25 s, at 10 or 21 frames a second. Never count
   frames. A display can stand still for hours and go on.
-- **Drawing is what costs.** `main.rs` keeps the cells on screen and sends only bands of 8 rows that
-  changed, between the first and last change. So let still things be still: move slow things in whole
-  cells, and recompute a background 5 or 6 times a second (`TIDE`, `TICKS`), not every frame. One call
-  per cell was tried: 16 ms a frame.
+- **Drawing is what costs.** `main.rs` keeps the cells on screen and sends only what changed: in bands of 8
+  rows, the runs of columns with changes close to each other (`GAP`). So let still things be still: move slow
+  things in whole cells, and recompute a background 5 or 6 times a second (`TIDE`, `TICKS`), not every frame.
+  One call per cell was tried: 16 ms a frame.
 - Angles that grow with time go through `phase()` (an `f64` clock, reduced first), so they stay exact
   for weeks.
 - Characters must be printable ASCII (32 to 126): the glyph sheet has nothing else. A cell is
-  `color << 7 | char`.
+  `color << 7 | char`, and an empty cell is a space, not 0: `main.rs` stops on a 0.
 - Cells are twice as high as wide. Lengths across are in cells; halve them going down.
 - `WM_SIZE` gives the window its own layer (`WS_EX_LAYERED`) and `app.manifest` names Windows 10/11.
   Without both, it is invisible on the main display of Windows 11.

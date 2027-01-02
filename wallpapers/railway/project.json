@@ -1,0 +1,7 @@
+{
+  "title": "The Merge Line",
+  "description": "A railway at night whose tracks are a git graph. Pull requests are trains that wait at a signal until they are merged or closed, forks come over the bridge, and Clawd works the levers from Claude Code.",
+  "type": "application",
+  "file": "claude-railway.exe",
+  "preview": "preview.png"
+}

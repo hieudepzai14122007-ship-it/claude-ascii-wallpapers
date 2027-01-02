@@ -1,8 +1,10 @@
 # Builds every wallpaper into wallpapers\<name>. With -Install they also go into frame-rust's library.
-param([switch]$Install)
+# -Only clouds,house builds just those.
+param([switch]$Install, [string[]]$Only)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$scenes = Get-ChildItem wallpapers -Directory
+$scenes = Get-ChildItem wallpapers -Directory | Where-Object { !$Only -or $_.Name -in $Only }
+if (!$scenes) { throw "No such wallpaper: $Only" }
 foreach ($scene in $scenes) {
     # Spark is what comes out without a feature.
     $features = if ($scene.Name -ne 'spark') { '--features', $scene.Name } else { @() }

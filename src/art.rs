@@ -106,7 +106,12 @@ pub fn stroke(angle: f32) -> u8 {
 
 /// The size of a character in pixels, and the grid that covers a display.
 pub fn grid(width: i32, height: i32) -> (i32, i32, usize, usize) {
-    let ch = ((height as f32 / 135.).round() as i32 * 2).max(12);
+    fine_grid(width, height, 67.5, 12)
+}
+
+/// The same with about as many `lines` as asked for, but no character lower than `least` pixels.
+pub fn fine_grid(width: i32, height: i32, lines: f32, least: i32) -> (i32, i32, usize, usize) {
+    let ch = ((height as f32 / lines / 2.).round() as i32 * 2).max(least);
     let cw = ch / 2;
     (cw, ch, (width as usize).div_ceil(cw as usize).max(1), (height as usize).div_ceil(ch as usize).max(1))
 }
@@ -121,6 +126,18 @@ pub fn put(cells: &mut [u16], cols: usize, text: &[u8], x: i32, y: i32, color: u
             cells[y as usize * cols + x as usize] = cell(c, color);
         }
     }
+}
+
+/// Writes the first `n` characters of what somebody says, on a dark ground, so that it can be read over anything.
+/// `x` is where it starts. It's moved if it would leave the display.
+pub fn say(cells: &mut [u16], cols: usize, text: &str, n: usize, x: i32, y: i32, color: u16) {
+    let (blank, len) = ([b' '; 64], text.len() as i32);
+    let x = x.clamp(1, (cols as i32 - len - 1).max(1));
+    for row in -1..=1 {
+        let less = i32::from(row != 0);
+        put(cells, cols, &blank[..(len + 4 - 2 * less) as usize], x - 2 + less, y + row, 0);
+    }
+    put(cells, cols, &text.as_bytes()[..n], x, y, color);
 }
 
 /// Clawd, 18 cells wide and 5 high with its feet. `step` is None when it stands still.
@@ -343,6 +360,147 @@ impl Art {
     }
 }
 
+/// From dark to light, for all that is solid.
+pub const SOLID: &[u8; 10] = b" .:-=+*#%@";
+
+/// The character and colour for so much light, from 0 to 1. A hue is seven colours, and `own` a fixed random number.
+pub fn tone(chars: &[u8; 10], hue: u16, k: f32, own: f32) -> u16 {
+    let level = k * 9.4 + (own - 0.5) * 0.8;
+    if level < 1. {
+        return cell(b' ', 0);
+    }
+    cell(chars[level.min(9.) as usize], hue + (k * 6.9 + (own - 0.5) * 0.4).clamp(0., 6.) as u16)
+}
+
+/// A place or a way in space.
+pub type V = [f32; 3];
+
+pub fn dot(a: V, b: V) -> f32 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+pub fn along(o: V, d: V, t: f32) -> V {
+    std::array::from_fn(|k| o[k] + d[k] * t)
+}
+
+pub fn unit(a: V) -> V {
+    let long = dot(a, a).sqrt().max(1e-6);
+    a.map(|c| c / long)
+}
+
+/// A fixed random number from 0 to 1 for a place.
+pub fn hash(a: i64, b: i64) -> f32 {
+    let h = a.wrapping_mul(0x1E37_79B9_7F4A_7C15).wrapping_add(b.wrapping_mul(0x42B2_AE3D_27D4_EB4F)) as u64;
+    let h = (h ^ h >> 30).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    ((h ^ h >> 27).wrapping_mul(0x94D0_49BB_1331_11EB) >> 40) as f32 / (1u64 << 24) as f32
+}
+
+pub fn noise(x: f32, y: f32) -> f32 {
+    let (i, j, f, g) = (x.floor(), y.floor(), x - x.floor(), y - y.floor());
+    let at = |a: f32, b: f32| hash((i + a) as i64, (j + b) as i64);
+    let (f, g) = (f * f * (3. - 2. * f), g * g * (3. - 2. * g));
+    let (a, b) = (at(0., 0.) + (at(1., 0.) - at(0., 0.)) * f, at(0., 1.) + (at(1., 1.) - at(0., 1.)) * f);
+    a + (b - a) * g
+}
+
+/// Noise with finer noise on it, from 0 to 1.
+pub fn cloud(x: f32, y: f32) -> f32 {
+    0.53 * noise(x, y) + 0.27 * noise(x * 2.1 + 9., y * 2.1) + 0.13 * noise(x * 4.3, y * 4.3 + 5.) + 0.07 * noise(x * 8.7, y * 8.7)
+}
+
+pub fn smooth(k: f32) -> f32 {
+    let k = k.clamp(0., 1.);
+    k * k * (3. - 2. * k)
+}
+
+/// How much of a small round light reaches a place at this distance.
+pub fn glow(d2: f32, size: f32) -> f32 {
+    (-d2 / (size * size)).exp()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Shape {
+    Box,
+    Ball,
+    Tube,
+}
+
+/// A thing: its shape, which fills a box given as x, y and z from and to, its hue, how light it is, and what's on it.
+pub type Thing = (Shape, [f32; 6], u16, f32, u8);
+
+/// Turns a place around the upright axis.
+pub fn turn(p: V, a: f32) -> V {
+    let (sin, cos) = a.sin_cos();
+    [p[0] * cos + p[2] * sin, p[1], p[2] * cos - p[0] * sin]
+}
+
+/// Where a ray goes into a thing, and the way out of its surface there.
+pub fn enter(shape: Shape, b: &[f32; 6], o: V, d: V) -> Option<(f32, V)> {
+    let inv = d.map(|c| 1. / if c.abs() < 1e-6 { 1e-6 } else { c });
+    let (mut near, mut out, mut side) = (f32::MIN, f32::MAX, 0);
+    for k in 0..3 {
+        let (p, q) = ((b[2 * k] - o[k]) * inv[k], (b[2 * k + 1] - o[k]) * inv[k]);
+        if p.min(q) > near {
+            (near, side) = (p.min(q), k);
+        }
+        out = out.min(p.max(q));
+    }
+    if near >= out || out <= 0. {
+        return None;
+    }
+    let mut normal = [0.; 3];
+    normal[side] = -d[side].signum();
+    if shape == Shape::Box {
+        return (near > 0.).then_some((near, normal));
+    }
+    let half: V = std::array::from_fn(|k| (b[2 * k + 1] - b[2 * k]) / 2.);
+    let (mut p, mut v): (V, V) = (std::array::from_fn(|k| (o[k] - b[2 * k] - half[k]) / half[k]), std::array::from_fn(|k| d[k] / half[k]));
+    if shape == Shape::Tube {
+        // First its flat ends.
+        if side == 1 && near > 0. && (p[0] + v[0] * near).hypot(p[2] + v[2] * near) < 1. {
+            return Some((near, normal));
+        }
+        (p[1], v[1]) = (0., 0.);
+    }
+    let (a, c, e) = (dot(v, v), dot(p, v), dot(p, p) - 1.);
+    let root = c * c - a * e;
+    if root <= 0. {
+        return None;
+    }
+    let t = (-c - root.sqrt()) / a;
+    let at = along(p, v, t);
+    (t > 0. && t >= near - 1e-3 && t <= out + 1e-3).then(|| (t, unit(std::array::from_fn(|k| at[k] / half[k]))))
+}
+
+/// The first thing on a ray.
+pub fn meet<'a>(things: impl Iterator<Item = &'a Thing>, o: V, d: V) -> Option<(f32, V, &'a Thing)> {
+    let mut best: Option<(f32, V, &Thing)> = None;
+    for thing in things {
+        if let Some((t, normal)) = enter(thing.0, &thing.1, o, d) && best.as_ref().is_none_or(|b| t < b.0) {
+            best = Some((t, normal, thing));
+        }
+    }
+    best
+}
+
+/// Clawd as boxes, nine wide, standing on y 0 and looking towards us (-z). `step` is None when it stands still.
+/// The colour of its eyes is 0.
+pub fn crab(color: u16, arms: (f32, f32), step: Option<f32>, blink: bool) -> Vec<Thing> {
+    let mut parts = vec![
+        (Shape::Box, [-3.5, 3.5, 1.1, 5.4, -1.9, 1.9], color, 1., 0),
+        (Shape::Box, [-4.7, -3.5, 2.3 + arms.0, 3.5 + arms.0, -0.9, 0.9], color, 1., 0),
+        (Shape::Box, [3.5, 4.7, 2.3 + arms.1, 3.5 + arms.1, -0.9, 0.9], color, 1., 0),
+    ];
+    for (i, x) in [-2.9, -1.5, 0.7, 2.1].into_iter().enumerate() {
+        let up = step.map_or(0., |s| 0.5 * (s + i as f32 * std::f32::consts::PI).sin().max(0.));
+        parts.push((Shape::Box, [x, x + 0.8, up, 1.2, -0.8, 0.8], color, 1., 0));
+    }
+    for x in [-2.5, 1.4] {
+        let (low, high) = if blink { (3.7, 4.) } else { (3.2, 4.5) };
+        parts.push((Shape::Box, [x, x + 1.1, low, high, -2.1, -1.8], 0, 0., 0));
+    }
+    parts
+}
 
 #[cfg(test)]
 mod tests {
