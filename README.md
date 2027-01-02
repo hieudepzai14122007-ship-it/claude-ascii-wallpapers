@@ -1,6 +1,6 @@
 # Claude ASCII wallpapers
 
-Eighteen live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
+Nineteen live wallpapers for Windows, made of nothing but characters. Written in Rust and drawn with
 plain GDI: no browser, no video, no GPU code. Each one takes about 3 MB of memory.
 
 They run in [frame-rust](https://github.com/aliumutidiz/frame-rust), which puts them behind the
@@ -17,6 +17,7 @@ desktop icons.
 | ![Inside a dome with a large telescope, under an open roof](wallpapers/observatory/preview.png) **Clawd's Observatory**: inside the dome. It turns, and what the telescope finds next fills the open roof and lights the room: a nebula, two galaxies that meet, the Moon, a bug on the lens, or somebody who looks back. | ![An island of blocks with a house, a blossom tree and a mill, under a spark that is its sun](wallpapers/island/preview.png) **The Floating Island**: a solid little world that turns, with its own sun and moon. Clawd walks around on it, and not everything is on the side you see first. |
 | ![A house in the rain with its front wall open, a crab-like creature in each room and a blue whale in the cellar](wallpapers/house/preview.png) **The Cutaway House**: a dollhouse in the rain. One Clawd cooks, one debugs, one sleeps, and DeepSeek's whale has the cellar, which is under water. They talk through a pipe. | ![Northern lights over snowy mountains, mirrored in a lake with a whale, and a crab-like creature on a pier](wallpapers/aurora/preview.png) **Aurora Lake**: the quiet one. The northern lights fold and change colour, and the lake mirrors them. Clawd sits on the pier with a lamp. Nobody says a word. |
 | ![A balloon over a sea of clouds at sunset, with a blue whale swimming in them](wallpapers/clouds/preview.png) **Above the Clouds**: Clawd in a balloon, from sunset through a night with a moon to sunrise. It talks to itself and to DeepSeek's whale, a small plane pulls banners, and some clouds are made of a word. | ![A glowing jellyfish with the Claude spark inside, and Clawd on the sea floor with a bowl for a helmet](wallpapers/deep/preview.png) **The Deep**: jellyfish whose tentacles are sentences, letter by letter. Clawd watches from a rock, a fish writes spam on its lure, small lights gather into words, and an old server is still up. |
+| ![Earth, Jupiter and the Claude spark as the sun, seen from Clawd's own small planet](wallpapers/solar/preview.png) **The Solar System**: a journey from planet to planet in eleven minutes, with the spark for a sun. Clawd walks on a planet of its own. Comets pull sentences, the stars have silly names, and DeepSeek's whale is a moon of Neptune. | |
 
 ## Install
 
@@ -48,7 +49,7 @@ On a 1366x768 display, that took 2 to 6% of one core of a Ryzen 7 250 while movi
 | File | What's in it |
 |---|---|
 | `src/art.rs` | Spark, and what the scenes share |
-| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs`, `src/lighthouse.rs`, `src/limbus.rs`, `src/circuit.rs`, `src/library.rs`, `src/blackhole.rs`, `src/whale.rs`, `src/city.rs`, `src/railway.rs`, `src/observatory.rs`, `src/island.rs`, `src/house.rs`, `src/aurora.rs`, `src/clouds.rs`, `src/deep.rs` | The other scenes; words and colours are at the top of each |
+| `src/fishing.rs`, `src/bonsai.rs`, `src/planet.rs`, `src/lighthouse.rs`, `src/limbus.rs`, `src/circuit.rs`, `src/library.rs`, `src/blackhole.rs`, `src/whale.rs`, `src/city.rs`, `src/railway.rs`, `src/observatory.rs`, `src/island.rs`, `src/house.rs`, `src/aurora.rs`, `src/clouds.rs`, `src/deep.rs`, `src/solar.rs` | The other scenes; words and colours are at the top of each |
 | `src/pace.rs` | When it moves, and how fast |
 | `src/main.rs` | The window and the drawing |
 
