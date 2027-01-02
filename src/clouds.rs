@@ -3,7 +3,7 @@
 //! The clouds are hills: round puffs in a tile that repeats, in three sizes on top of each other. For each column
 //! we walk over them from near to far, and what is higher than all before it is seen.
 
-use crate::art::{self, Rng, Shape, THOUGHTS, Thing, V, along, cell, dot, glow, hash, meet, noise, put, say, smooth, spark, turn, unit};
+use crate::art::{self, Rng, SOLID, Shape, THOUGHTS, Thing, V, along, cell, dot, glow, hash, meet, noise, put, say, smooth, spark, tone, turn, unit};
 use crate::house;
 use std::f32::consts::{PI, TAU};
 
@@ -21,10 +21,9 @@ const CLAY: u16 = 22;
 const GOLD: u16 = 29;
 const BLUE: u16 = 36;
 const ROCK: u16 = 43;
-/// From dark to light: the sky, the clouds, and all that is solid.
+/// From dark to light: the sky and the clouds.
 const SKY: &[u8; 10] = b" ..''::;;*";
 const CLOUD: &[u8; 10] = b" .:~coO08@";
-const SOLID: &[u8; 10] = b" .:-=+*#%@";
 
 const LINES: f32 = 108.;
 const TICKS: f64 = 5.;
@@ -884,15 +883,6 @@ fn rock(peaks: &[(i64, V)], x: f32, z: f32) -> f32 {
     let d = dx.hypot(dz) / 74.;
     let ridge = 1. - (2. * noise(dx / 17. + top[0], dz / 17.) - 1.).abs();
     top[1] * (1. - d).powf(1.25) * (1. - 0.45 * smooth(d * 5.) * ridge) + 2.5 * noise(dx / 4., dz / 4.) * d
-}
-
-/// The character and colour for so much light.
-fn tone(chars: &[u8; 10], hue: u16, k: f32, own: f32) -> u16 {
-    let level = k * 9.4 + (own - 0.5) * 0.8;
-    if level < 1. {
-        return cell(b' ', 0);
-    }
-    cell(chars[level.min(9.) as usize], hue + (k * 6.9 + (own - 0.5) * 0.4).clamp(0., 6.) as u16)
 }
 
 #[cfg(test)]

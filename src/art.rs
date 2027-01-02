@@ -360,6 +360,18 @@ impl Art {
     }
 }
 
+/// From dark to light, for all that is solid.
+pub const SOLID: &[u8; 10] = b" .:-=+*#%@";
+
+/// The character and colour for so much light, from 0 to 1. A hue is seven colours, and `own` a fixed random number.
+pub fn tone(chars: &[u8; 10], hue: u16, k: f32, own: f32) -> u16 {
+    let level = k * 9.4 + (own - 0.5) * 0.8;
+    if level < 1. {
+        return cell(b' ', 0);
+    }
+    cell(chars[level.min(9.) as usize], hue + (k * 6.9 + (own - 0.5) * 0.4).clamp(0., 6.) as u16)
+}
+
 /// A place or a way in space.
 pub type V = [f32; 3];
 

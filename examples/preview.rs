@@ -53,12 +53,13 @@ fn main() {
         Some("house") => draw!(house, seconds, seed),
         Some("aurora") => draw!(aurora, seconds, seed, 1),
         Some("clouds") => draw!(clouds, seconds, seed, 1),
+        Some("deep") => draw!(deep, seconds, seed, 1),
         Some("library") => draw!(library, seconds, seed),
         Some("lighthouse") => draw!(lighthouse, seconds, seed),
         Some("limbus") => draw!(limbus, seconds, seed),
         Some("planet") => draw!(planet, seconds, seed),
         _ => {
-            eprintln!("which scene? spark, bonsai, circuit, fishing, blackhole, library, whale, city, railway, observatory, island, house, aurora, clouds, lighthouse, limbus or planet");
+            eprintln!("which scene? spark, bonsai, circuit, fishing, blackhole, library, whale, city, railway, observatory, island, house, aurora, clouds, deep, lighthouse, limbus or planet");
             std::process::exit(2);
         }
     }

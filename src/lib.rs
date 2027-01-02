@@ -6,6 +6,7 @@ pub mod bonsai;
 pub mod circuit;
 pub mod city;
 pub mod clouds;
+pub mod deep;
 pub mod fishing;
 pub mod house;
 pub mod island;
