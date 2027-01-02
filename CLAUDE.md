@@ -90,7 +90,9 @@ It then shows up in frame-rust and in the gallery of the user's [rbar](https://g
   glowing jellyfish in the deep sea (`src/deep.rs`: bells one can see through, as half balls met by a ray, and tentacles that
   are sentences hanging down. The floor is traced once, water and floor are lit twice a second. `tone` in `src/art.rs` is from here on shared);
   a journey through the solar system (`src/solar.rs`: an eye that flies between planets, which are balls met by a ray with a
-  skin from noise. While it stays at one, hardly a cell changes, so it's the cheapest; it draws twice as often while it flies).
+  skin from noise. While it stays at one, hardly a cell changes, so it's the cheapest; it draws twice as often while it flies);
+  the real sky over a campfire (`src/starmap.rs`: made-up constellations came first, and the user wanted real ones. Stars are from
+  ESA's Hipparcos catalogue in `src/stars.txt`, a test holds the figures against it, and only points without a star may move).
   Not done, as a start: an aquarium, a clockwork, a city seen through rain.
 - **Depth.** The user called a side-on scene "kinda flat". Use real perspective, layers from near to far,
   and light that falls on things. `src/circuit.rs` traces rays once and only lights them anew;

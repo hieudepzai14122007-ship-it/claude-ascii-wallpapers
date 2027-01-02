@@ -4,7 +4,7 @@
 
 mod pace;
 
-#[cfg(not(any(feature = "aurora", feature = "blackhole", feature = "bonsai", feature = "circuit", feature = "city", feature = "clouds", feature = "deep", feature = "fishing", feature = "house", feature = "island", feature = "library", feature = "lighthouse", feature = "limbus", feature = "observatory", feature = "planet", feature = "railway", feature = "solar", feature = "whale")))]
+#[cfg(not(any(feature = "aurora", feature = "blackhole", feature = "bonsai", feature = "circuit", feature = "city", feature = "clouds", feature = "deep", feature = "fishing", feature = "house", feature = "island", feature = "library", feature = "lighthouse", feature = "limbus", feature = "observatory", feature = "planet", feature = "railway", feature = "solar", feature = "starmap", feature = "whale")))]
 use claude_ascii::art::{Art, COLORS};
 #[cfg(feature = "bonsai")]
 use claude_ascii::bonsai::{Art, COLORS};
@@ -28,6 +28,8 @@ use claude_ascii::clouds::{Art, COLORS};
 use claude_ascii::deep::{Art, COLORS};
 #[cfg(feature = "solar")]
 use claude_ascii::solar::{Art, COLORS};
+#[cfg(feature = "starmap")]
+use claude_ascii::starmap::{Art, COLORS};
 #[cfg(feature = "aurora")]
 use claude_ascii::aurora::{Art, COLORS};
 #[cfg(feature = "house")]

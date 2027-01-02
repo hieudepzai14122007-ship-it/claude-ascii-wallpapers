@@ -1,0 +1,7 @@
+{
+  "title": "The Star Map",
+  "description": "The real sky, turning from one constellation to the next. Each draws itself, gets a body as on old maps and moves a little, while Clawd and a small whale talk about it at a campfire.",
+  "type": "application",
+  "file": "claude-starmap.exe",
+  "preview": "preview.png"
+}
